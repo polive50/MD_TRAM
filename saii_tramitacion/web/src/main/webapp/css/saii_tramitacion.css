@@ -995,3 +995,52 @@ background-color: #32b430 !important;
 .ui-button.btn-link.icono-verde>span { color: #28a745 !important; }
 .ui-button.btn-link.icono-verde>span.ui-icon:hover { color: #1e7e34 !important; }
 
+
+/* VMM 30/11/26 Sonar SJ131 (no se pueden definir estilos dentro de una pagina): estilos de la tabla de la
+   propuesta de resolucion provisional, antes en un <style> de solapaPropuestaResolProv.xhtml */
+[id$="panelTipoPropuestaResolucionProvisional"] table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+[id$="panelTipoPropuestaResolucionProvisional"] table th,
+[id$="panelTipoPropuestaResolucionProvisional"] table td {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+[id$="panelTipoPropuestaResolucionProvisional"] table th:nth-child(1),
+[id$="panelTipoPropuestaResolucionProvisional"] table td:nth-child(1) {
+    width: 20%;
+}
+
+[id$="panelTipoPropuestaResolucionProvisional"] table th:nth-child(2),
+[id$="panelTipoPropuestaResolucionProvisional"] table td:nth-child(2) {
+    width: 30%;
+}
+
+[id$="panelTipoPropuestaResolucionProvisional"] table th:nth-child(3),
+[id$="panelTipoPropuestaResolucionProvisional"] table td:nth-child(3) {
+    width: 20%;
+}
+
+[id$="panelTipoPropuestaResolucionProvisional"] table th:nth-child(4),
+[id$="panelTipoPropuestaResolucionProvisional"] table td:nth-child(4) {
+    width: 18%;
+}
+
+[id$="panelTipoPropuestaResolucionProvisional"] table th:nth-child(5),
+[id$="panelTipoPropuestaResolucionProvisional"] table td:nth-child(5) {
+    width: 12%;
+}
+
+/* VMM 30/11/26 Sonar SJ131: z-index del desplegable de los calendarios (atlasp:calendario) para que no quede
+   detras de las modales. Antes en <style> de solapaComunCiudadano.xhtml (MD-3199) y solapaDocumentos.xhtml */
+.ui-datepicker {
+    z-index: 100000 !important;
+}
+
+#ui-datepicker-div {
+    position: absolute !important;
+    z-index: 999999 !important;
+}

@@ -67,6 +67,11 @@ public enum ExpedienteHistToDTO implements Function<ExpedienteHist, ExpedienteHi
                 dto.setEstadoProvisionalDTO(
                         CatalogosValoresToDTO.INSTANCE.apply(entity.getEstadoProvisional()));
             }
+
+            // VMM 17/11/26 MD-3226: resultado de la Comision de seleccion
+            if (entity.getEstadoComite() != null) {
+                dto.setEstadoComiteDTO(CatalogosValoresToDTO.INSTANCE.apply(entity.getEstadoComite()));
+            }
             
             if (entity.getEstadoRevContrato() != null) {
                 dto.setEstadoRevContDTO(

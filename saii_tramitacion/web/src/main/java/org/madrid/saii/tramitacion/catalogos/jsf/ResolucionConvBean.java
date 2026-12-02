@@ -4,16 +4,21 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import javax.faces.component.UIInput;
+import javax.faces.context.FacesContext;
 import javax.faces.event.AjaxBehaviorEvent;
 
 import org.apache.commons.io.FilenameUtils;
@@ -21,6 +26,8 @@ import org.apache.commons.io.IOUtils;
 import org.apache.poi.hssf.usermodel.HSSFCell;
 import org.apache.poi.hssf.usermodel.HSSFCellStyle;
 import org.apache.poi.hssf.usermodel.HSSFFont;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.DataValidation;
 import org.apache.poi.ss.usermodel.DataValidationConstraint;
 import org.apache.poi.ss.usermodel.DataValidationHelper;
@@ -32,11 +39,14 @@ import org.apache.poi.hssf.usermodel.HSSFSheet;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.madrid.core.fica.FicaFichero;
 import org.madrid.core.fica.FicaMetadatos;
+import org.madrid.saii.lib.dao.ConvocatoriaDAO;
 import org.madrid.saii.lib.dao.ExpedienteDAO;
+import org.madrid.saii.lib.domain.Convocatoria;
 import org.madrid.saii.lib.domain.Expediente;
 import org.madrid.saii.lib.dto.CatalogosValoresDTO;
 import org.madrid.saii.lib.dto.ComisionImportesDTO;
 import org.madrid.saii.lib.dto.ComisionSeleccionDTO;
+import org.madrid.saii.lib.dto.ConvocatoriaActDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaGestorDTO;
 import org.madrid.saii.lib.dto.DocumentoPtfrDTO;
@@ -47,6 +57,7 @@ import org.madrid.saii.lib.dto.ResolucionConcesionDTO;
 import org.madrid.saii.lib.dto.ResolucionExclusionDesistimientoDTO;
 import org.madrid.saii.lib.dto.SolicitudDTO;
 import org.madrid.saii.lib.services.CatalogosValoresService;
+import org.madrid.saii.lib.services.ConvocatoriaActService;
 import org.madrid.saii.lib.services.ConvocatoriaService;
 import org.madrid.saii.lib.services.DocumentoPtfrService;
 import org.madrid.saii.lib.services.ExpedienteDocService;
@@ -57,7 +68,6 @@ import org.madrid.saii.lib.util.UtilConstantes;
 import org.madrid.saii.tramitacion.jsf.InfoUsuarioBean;
 import org.madrid.saii.tramitacion.jsf.utils.ConstantesWeb;
 import org.madrid.saii.tramitacion.jsf.utils.UtilesWeb;
-import org.primefaces.PrimeFaces;
 import org.primefaces.model.UploadedFile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -129,6 +139,12 @@ public class ResolucionConvBean {
     
     /** Fichero de resolucion propuesta de resolcuion definitiva **/
     private UploadedFile archivoPropuestaDefinitiva;
+
+    /** VMM 17/11/26 MD-3226: Excel con el resultado de la Comisión de selección **/
+    private UploadedFile archivoResultadoComision;
+
+    /** VMM 17/11/26 MD-3226: incumplimientos de la última carga del Excel de la Comisión **/
+    private List<String> erroresResultadoComision = new ArrayList<>();
     
     /*
      * expedienteDocDTO
@@ -147,6 +163,10 @@ public class ResolucionConvBean {
     /** Consulta de los envíos de la convocatoria, reutilizada únicamente durante esta petición. */
     private List<Integer> tramitesResolucionEnviados;
     private Integer idConvocatoriaEnviosConsultados;
+
+    /** VMM 30/11/26 MD-3321: ya se ha enviado la resolucion provisional (420 padre) de la convocatoria */
+    private Boolean resolucionProvisionalEnviada;
+    private Integer idConvocatoriaResolProvConsultada;
     private boolean errorConsultaEnviosResolucion;
     
     /** Estados provisionales consultados una sola vez durante esta petición. */
@@ -171,6 +191,19 @@ public class ResolucionConvBean {
             + "contenedorResolucionConvSolapas:botoneraResolucionExclusionDesistimiento";
     
     private boolean mostrarMensajeElegirFicheroPropDef = false;
+    
+    /** Caché por petición para evitar consultar la convocatoria completa múltiples veces. */
+    private Integer idConvocatoriaIndicadoresConsultados;
+    private boolean mostrarBotoneraPropDef;
+    
+    private boolean notifResDefActivo;
+    private Boolean existenPendientesGestionDefinitivo;
+
+    private boolean notifResDefInactivo;
+    
+    // Atributos para el diálogo de confirmación
+    private int numExpedientesConfirmarConcedido;
+    private int numExpedientesConfirmarDenegado;
 
     // ////////////////////////////////////////////////////////
     // /////////////////////////////// SERVICIOS
@@ -229,6 +262,16 @@ public class ResolucionConvBean {
     @Qualifier("utilConstantes")
     private UtilConstantes utilConstantes;
     
+    /**
+     * Servicio de ConvocatoriaAct
+     */
+    @Autowired
+    @Qualifier("convocatoriaActService")
+    private ConvocatoriaActService convocatoriaActService;
+    
+    @Autowired
+    @Qualifier("convocatoriaDAO")
+    private ConvocatoriaDAO convocatoriaDAO;
 
     // ////////////////////////////////////////////////////////
     // /////////////////////////////// BEANS
@@ -2093,11 +2136,16 @@ public class ResolucionConvBean {
                 acumulado = acumulado.add(BigDecimal.valueOf(expediente.getCuantiaPropuesta()));
             }
             expediente.setCreditoAcumulado(acumulado.doubleValue());
-            expediente.setResultadoComision(
-                    idsResultadoComision.contains(expediente.getIdEstadoProvisional())
-                            ? expediente.getDsEstadoProvisional()
-                            : COMISION_PENDIENTE_PROPUESTA);
-            expediente.setMotivo("");
+            if (expediente.getIdEstadoComite() != null) {
+                // VMM 18/11/26 MD-3226: resultado y motivo ya grabados por la Comisión
+                expediente.setResultadoComision(expediente.getDsEstadoComite());
+            } else {
+                expediente.setResultadoComision(
+                        idsResultadoComision.contains(expediente.getIdEstadoProvisional())
+                                ? expediente.getDsEstadoProvisional()
+                                : COMISION_PENDIENTE_PROPUESTA);
+            }
+            expediente.setMotivo(this.valorExcel(expediente.getMotivo()));
         }
         return listado;
     }
@@ -2227,19 +2275,8 @@ public class ResolucionConvBean {
      * @return descripciones de los tres estados (vacío si no se pueden obtener o no caben en la lista)
      */
     private String[] obtenerOpcionesResultadoComision() {
-        List<String> opciones = new ArrayList<>();
-        try {
-            for (Integer estado : Arrays.asList(Constantes.EstadoExpediente.APROBADO_PROVISIONAL,
-                    Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL,
-                    Constantes.EstadoExpediente.DENEGADO_PROVISIONAL)) {
-                CatalogosValoresDTO valor = this.catalogosValoresService
-                        .buscarId(this.utilConstantes.getGlobalCatalogosValores().get(estado));
-                if (valor != null && valor.getDsValor() != null && !valor.getDsValor().isEmpty()) {
-                    opciones.add(valor.getDsValor());
-                }
-            }
-        } catch (ServiceException e) {
-            log.error(e.getMessage(), e);
+        List<String> opciones = new ArrayList<>(this.obtenerResultadosComision().keySet());
+        if (opciones.isEmpty()) {
             return new String[0];
         }
 
@@ -2257,8 +2294,554 @@ public class ResolucionConvBean {
     }
 
     /**
+     * VMM 18/11/26 MD-3226: resultados que puede dar la Comisión, del catálogo: Pendiente Propuesta
+     * resolución Concedido provisional (256) y Desestimado provisional (257).
+     * VMM 24/11/26 MD-3291: también Reserva (258) y Suspenso (1990); estos dos solo se graban como
+     * resultado de la Comisión, no cambian el estado del expediente al enviar a Portafirmas.
+     *
+     * @return texto del catálogo -> idValor, en ese orden (vacío si no se pueden obtener)
+     */
+    private Map<String, Integer> obtenerResultadosComision() {
+        Map<String, Integer> resultados = new LinkedHashMap<>();
+        try {
+            for (Integer estado : Arrays.asList(
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL,
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL,
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL,
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL)) {
+                Integer idValor = this.utilConstantes.getGlobalCatalogosValores().get(estado);
+                if (idValor == null) {
+                    // VMM 24/11/26 MD-3291: valor aun no dado de alta en el catalogo de este entorno
+                    log.warn("MD-3291 resultado de la Comisión sin valor en catálogo: constante {}", estado);
+                    continue;
+                }
+                CatalogosValoresDTO valor = this.catalogosValoresService.buscarId(idValor);
+                if (valor != null && valor.getDsValor() != null && !valor.getDsValor().isEmpty()) {
+                    resultados.put(valor.getDsValor(), idValor);
+                }
+            }
+        } catch (ServiceException e) {
+            log.error(e.getMessage(), e);
+            return new LinkedHashMap<>();
+        }
+        return resultados;
+    }
+
+    /**
+     * VMM 17/11/26 MD-3226: el resultado de la Comisión solo lo puede subir el perfil gestor (no en
+     * modo consulta).
+     *
+     * @return true si se muestra habilitado el botón «Subir resultado de la Comisión»
+     */
+    public boolean habilitarSubirResultadoComision() {
+        // VMM 18/11/26 MD-3226: el bean es de request; si se ha perdido el id se recupera de la convocatoria
+        if (this.idConvocatoria == null && this.convocatoriasBean != null
+                && this.convocatoriasBean.getConvocatoriaDTO() != null) {
+            this.idConvocatoria = this.convocatoriasBean.getConvocatoriaDTO().getIdConvocatoria();
+        }
+        // VMM 18/11/26 MD-3226: perfil gestor, y tambien administradores (no gestor externo ni auditor)
+        // VMM 30/11/26 MD-3323: se anade el supervisor (ROLE_3), que en el resto de TRAM actua como gestor
+        boolean perfilPermitido = Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestor())
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolSupervisor())
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolAdministrador())
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolSuperAdministrador());
+        return this.idConvocatoria != null
+                && !Boolean.TRUE.equals(this.convocatoriasBean.isModoConsulta())
+                && perfilPermitido
+                // VMM 30/11/26 MD-3321: no se puede subir si ya se envio la resolucion provisional
+                && !this.isResolucionProvisionalEnviada();
+    }
+
+    /**
+     * VMM 30/11/26 MD-3321: indica si la convocatoria ya tiene enviada la resolucion provisional
+     * (envio padre, ID_DOC_PTFR_PADRE = 0, del tramite 420). Se consulta una vez por peticion y convocatoria
+     * (el bean es de request y el metodo se evalua varias veces al pintar). Si falla la consulta se
+     * considera enviada para no dejar subir el Excel.
+     */
+    public boolean isResolucionProvisionalEnviada() {
+        if (this.idConvocatoria == null) {
+            return false;
+        }
+        if (!this.idConvocatoria.equals(this.idConvocatoriaResolProvConsultada)) {
+            this.idConvocatoriaResolProvConsultada = this.idConvocatoria;
+            try {
+                this.resolucionProvisionalEnviada = this.documentoPtfrService
+                        .existeResolucionProvisionalEnviada(this.idConvocatoria);
+            } catch (ServiceException e) {
+                log.error("MD-3321 error consultando la resolucion provisional enviada de la convocatoria "
+                        + this.idConvocatoria, e);
+                this.resolucionProvisionalEnviada = Boolean.TRUE;
+            }
+        }
+        return Boolean.TRUE.equals(this.resolucionProvisionalEnviada);
+    }
+
+    /** VMM 30/11/26 MD-3321: mensaje de por que no se puede subir el resultado de la Comision */
+    private void mostrarMotivoNoSubirResultadoComision() {
+        if (this.isResolucionProvisionalEnviada()) {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.comision.seleccion.subir.resolucion.provisional");
+        } else {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.comision.seleccion.subir.perfil");
+        }
+    }
+
+    /** VMM 17/11/26 MD-3226: abre el diálogo de carga del Excel de la Comisión. */
+    public void subirResultadoComisionDialog() {
+        this.archivoResultadoComision = null;
+        if (!this.habilitarSubirResultadoComision()) {
+            this.mostrarMotivoNoSubirResultadoComision();
+            return;
+        }
+        PrimefacesUtils.mostrarPopupPF("dialogSubirResultadoComision");
+    }
+
+    /** VMM 17/11/26 MD-3226: cierra el diálogo de carga del Excel de la Comisión. */
+    public void cerrarSubirResultadoComisionDialog() {
+        this.archivoResultadoComision = null;
+        PrimefacesUtils.ocultarPopupPF("dialogSubirResultadoComision");
+    }
+
+    /**
+     * VMM 17/11/26 MD-3226: carga el Excel de la Comisión cumplimentado por los gestores. Se comprueba
+     * el perfil, que sea un .xls no vacío y que se pueda abrir. Las validaciones del contenido y la
+     * previsualización van a continuación.
+     */
+    public void cargarResultadoComision() {
+        // se vuelve a comprobar aquí: el botón se oculta en la vista, pero la acción no debe
+        // poder lanzarse sin el perfil gestor
+        if (!this.habilitarSubirResultadoComision()) {
+            this.mostrarMotivoNoSubirResultadoComision();
+            return;
+        }
+        UploadedFile archivo = this.archivoResultadoComision;
+        if (archivo == null || archivo.getFileName() == null || archivo.getSize() == 0
+                || !Constantes.Extensiones.XLS.equalsIgnoreCase(
+                        FilenameUtils.getExtension(archivo.getFileName()))) {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.comision.seleccion.subir.xls");
+            PrimefacesUtils.mostrarPopupPF("dialogSubirResultadoComision");
+            return;
+        }
+
+        List<String> errores;
+        ArrayList<ComisionSeleccionDTO> filasValidas = new ArrayList<>();
+        try (InputStream entrada = archivo.getInputstream();
+                HSSFWorkbook libro = new HSSFWorkbook(entrada)) {
+            errores = this.validarExcelResultadoComision(libro, filasValidas);
+            log.info("MD-3226 Excel Comisión convocatoria {}: fichero {}, {} errores",
+                    this.idConvocatoria, archivo.getFileName(), errores.size());
+        } catch (IOException | RuntimeException e) {
+            log.error(e.getMessage(), e);
+            AtlasMessageUtils.addErrorMessageFromBundle(
+                    "resolucion.comision.seleccion.subir.ilegible");
+            PrimefacesUtils.mostrarPopupPF("dialogSubirResultadoComision");
+            return;
+        }
+
+        if (!errores.isEmpty()) {
+            // no se actualiza nada: se muestran todos los incumplimientos en una ventana modal
+            this.erroresResultadoComision = errores;
+            PrimefacesUtils.mostrarPopupPF("dialogErroresResultadoComision");
+            return;
+        }
+        // VMM 18/11/26 MD-3226: todo correcto -> previsualización. Los resultados se guardan en sesión
+        // (el bean es de request) hasta que el gestor confirme o cancele; aún no se graba nada.
+        this.sesionResultadoComision().put(this.claveSesionResultadoComision(), filasValidas);
+        PrimefacesUtils.ocultarPopupPF("dialogSubirResultadoComision");
+        PrimefacesUtils.mostrarPopupPF("dialogPrevisualizarResultadoComision");
+    }
+
+    /** VMM 18/11/26 MD-3226: clave de sesión de los resultados pendientes de confirmar. */
+    private String claveSesionResultadoComision() {
+        return "MD3226_resultadoComision_" + this.idConvocatoria;
+    }
+
+    private Map<String, Object> sesionResultadoComision() {
+        return FacesContext.getCurrentInstance().getExternalContext().getSessionMap();
+    }
+
+    /** VMM 18/11/26 MD-3226: resultados validados pendientes de confirmar (null si no hay). */
+    @SuppressWarnings("unchecked")
+    private List<ComisionSeleccionDTO> obtenerResultadosPendientesComision() {
+        if (this.idConvocatoria == null) {
+            return null;
+        }
+        return (List<ComisionSeleccionDTO>) this.sesionResultadoComision()
+                .get(this.claveSesionResultadoComision());
+    }
+
+    /**
+     * VMM 18/11/26 MD-3226: resumen de la previsualización: nº de expedientes y cuantía de subvención
+     * propuesta (Ayuda concedida) por resultado. Denegado no suma cuantía, así que la cuantía total
+     * es la de los concedidos.
+     *
+     * @return filas Concedido, Denegado y Total
+     */
+    public List<ResumenResultadoComision> getResumenResultadoComision() {
+        List<ComisionSeleccionDTO> pendientes = this.obtenerResultadosPendientesComision();
+        Integer idConcedido = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL);
+        Integer idDenegado = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL);
+        // VMM 24/11/26 MD-3291: Reserva y Suspenso, sin cuantía (como Denegado)
+        Integer idReserva = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL);
+        Integer idSuspenso = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL);
+
+        int numConcedido = 0;
+        int numDenegado = 0;
+        int numReserva = 0;
+        int numSuspenso = 0;
+        BigDecimal importeConcedido = BigDecimal.ZERO;
+        if (pendientes != null) {
+            for (ComisionSeleccionDTO fila : pendientes) {
+                if (Objects.equals(fila.getIdEstadoComite(), idConcedido)) {
+                    numConcedido++;
+                    if (fila.getCuantiaPropuesta() != null) {
+                        importeConcedido = importeConcedido
+                                .add(BigDecimal.valueOf(fila.getCuantiaPropuesta()));
+                    }
+                } else if (Objects.equals(fila.getIdEstadoComite(), idDenegado)) {
+                    numDenegado++;
+                } else if (idReserva != null && Objects.equals(fila.getIdEstadoComite(), idReserva)) {
+                    numReserva++;
+                } else if (idSuspenso != null && Objects.equals(fila.getIdEstadoComite(), idSuspenso)) {
+                    numSuspenso++;
+                }
+            }
+        }
+        List<ResumenResultadoComision> resumen = new ArrayList<>();
+        resumen.add(new ResumenResultadoComision("Concedido", numConcedido, importeConcedido));
+        resumen.add(new ResumenResultadoComision("Denegado", numDenegado, null));
+        resumen.add(new ResumenResultadoComision("Reserva", numReserva, null));
+        resumen.add(new ResumenResultadoComision("Suspenso", numSuspenso, null));
+        resumen.add(new ResumenResultadoComision("Total",
+                numConcedido + numDenegado + numReserva + numSuspenso, importeConcedido));
+        return resumen;
+    }
+
+    /** VMM 18/11/26 MD-3226: fila del resumen de la previsualización del resultado de la Comisión. */
+    @Getter
+    public static class ResumenResultadoComision implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final String resultado;
+        private final int numeroExpedientes;
+        /** null: no aplica (Denegado) */
+        private final BigDecimal cuantia;
+
+        public ResumenResultadoComision(String resultado, int numeroExpedientes, BigDecimal cuantia) {
+            this.resultado = resultado;
+            this.numeroExpedientes = numeroExpedientes;
+            this.cuantia = cuantia;
+        }
+    }
+
+    /** VMM 18/11/26 MD-3226: «Cancelar» de la previsualización: no se incorpora ningún resultado. */
+    public void cancelarResultadoComision() {
+        if (this.idConvocatoria != null) {
+            this.sesionResultadoComision().remove(this.claveSesionResultadoComision());
+        }
+        PrimefacesUtils.ocultarPopupPF("dialogPrevisualizarResultadoComision");
+    }
+
+    /**
+     * VMM 18/11/26 MD-3226: «Confirmar resultado de Comisión»: graba en cada expediente el resultado
+     * (ID_ESTADO_COMITE) y el motivo (TL_MOTIVO_COMITE), todos en una misma transacción.
+     */
+    public void confirmarResultadoComision() {
+        if (!this.habilitarSubirResultadoComision()) {
+            this.mostrarMotivoNoSubirResultadoComision();
+            return;
+        }
+        List<ComisionSeleccionDTO> pendientes = this.obtenerResultadosPendientesComision();
+        if (pendientes == null || pendientes.isEmpty()) {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.comision.seleccion.confirmar.caducado");
+            PrimefacesUtils.ocultarPopupPF("dialogPrevisualizarResultadoComision");
+            return;
+        }
+        try {
+            this.expedienteService.guardarResultadoComision(this.idConvocatoria, pendientes);
+            this.sesionResultadoComision().remove(this.claveSesionResultadoComision());
+            log.info("MD-3226 resultado de la Comisión grabado: convocatoria {}, {} expedientes",
+                    this.idConvocatoria, pendientes.size());
+            AtlasMessageUtils.addInfoMessageFromBundle("resolucion.comision.seleccion.confirmar.ok");
+            PrimefacesUtils.ocultarPopupPF("dialogPrevisualizarResultadoComision");
+        } catch (ServiceException e) {
+            log.error(e.getMessage(), e);
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.comision.seleccion.confirmar.ko");
+        }
+    }
+
+    /** VMM 17/11/26 MD-3226: cierra la ventana de errores de la carga del Excel de la Comisión. */
+    public void cerrarErroresResultadoComisionDialog() {
+        this.erroresResultadoComision = new ArrayList<>();
+        PrimefacesUtils.ocultarPopupPF("dialogErroresResultadoComision");
+    }
+
+    // VMM 17/11/26 MD-3226: cabeceras obligatorias del Excel exportado (las mismas que escribe
+    // descargarExcelComisionSeleccion)
+    private static final String CAB_COMISION_EXPEDIENTE = "Expediente";
+    private static final String CAB_COMISION_NIF = "NIF";
+    private static final String CAB_COMISION_PUNTUACION = "Nota";
+    private static final String CAB_COMISION_ORDEN = "Orden";
+    private static final String CAB_COMISION_AYUDA = "Ayuda concedida";
+    private static final String CAB_COMISION_RESULTADO = "Resultado Comisión";
+    private static final String CAB_COMISION_MOTIVO = "Motivo / observaciones";
+    private static final String HOJA_COMISION = "Comisión de selección";
+
+    /**
+     * VMM 17/11/26 MD-3226: validaciones del Excel de la Comisión antes de actualizar nada:
+     * <ol>
+     * <li>Formato: plantilla exportada por SAII con las columnas obligatorias.</li>
+     * <li>Identificación: el expediente existe en la convocatoria, está en el listado de la
+     * Comisión (estado de propuesta de resolución) y no se repite.</li>
+     * <li>Integridad: expediente, NIF, puntuación, orden y ayuda concedida coinciden con SAII.</li>
+     * <li>Resultado: obligatorio y uno de los admitidos (estados 256 y 257).</li>
+     * </ol>
+     *
+     * @param libro Excel cargado
+     * @param filasValidas (salida) VMM 18/11/26: expedientes leídos con idEstadoComite, motivo y
+     *            cuantía propuesta de SAII; solo vale si no hay errores
+     * @return incumplimientos encontrados (vacío si el Excel es correcto)
+     */
+    private List<String> validarExcelResultadoComision(HSSFWorkbook libro,
+            List<ComisionSeleccionDTO> filasValidas) {
+        List<String> errores = new ArrayList<>();
+
+        // 1. Formato de archivo
+        HSSFSheet hoja = libro.getSheet(HOJA_COMISION);
+        if (hoja == null || hoja.getRow(0) == null) {
+            errores.add("El archivo no corresponde a la plantilla exportada por SAII (no contiene la hoja \""
+                    + HOJA_COMISION + "\").");
+            return errores;
+        }
+        DataFormatter formateador = new DataFormatter();
+        Map<String, Integer> columnas = new HashMap<>();
+        HSSFRow cabecera = hoja.getRow(0);
+        for (int columna = 0; columna < cabecera.getLastCellNum(); columna++) {
+            String texto = this.textoCelda(formateador, cabecera.getCell(columna));
+            if (!texto.isEmpty() && !columnas.containsKey(texto)) {
+                columnas.put(texto, columna);
+            }
+        }
+        for (String obligatoria : Arrays.asList(CAB_COMISION_EXPEDIENTE, CAB_COMISION_NIF,
+                CAB_COMISION_PUNTUACION, CAB_COMISION_ORDEN, CAB_COMISION_AYUDA,
+                CAB_COMISION_RESULTADO, CAB_COMISION_MOTIVO)) {
+            if (!columnas.containsKey(obligatoria)) {
+                errores.add("Falta la columna obligatoria \"" + obligatoria + "\".");
+            }
+        }
+        if (!errores.isEmpty()) {
+            return errores;
+        }
+
+        // texto del catálogo -> idValor de los resultados admitidos (256 y 257)
+        Map<String, Integer> resultadosComision = this.obtenerResultadosComision();
+        Integer idDenegado = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL);
+        if (resultadosComision.size() < 2 || !resultadosComision.containsValue(idDenegado)) {
+            errores.add("No se han podido obtener los resultados admitidos de la Comisión.");
+            return errores;
+        }
+        List<String> resultadosAdmitidos = new ArrayList<>(resultadosComision.keySet());
+        // VMM 24/11/26 MD-3291: resultados que exigen Motivo / observaciones: Desestimado, Reserva y Suspenso
+        Set<Integer> resultadosConMotivo = new HashSet<>(Arrays.asList(idDenegado,
+                this.utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL),
+                this.utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL)));
+        resultadosConMotivo.remove(null);
+
+        // datos vigentes en SAII: expedientes del listado de la Comisión y todos los de la convocatoria
+        Map<String, ComisionSeleccionDTO> listado = new HashMap<>();
+        for (ComisionSeleccionDTO expediente : this.obtenerListadoComisionSeleccion()) {
+            listado.put(this.normalizar(expediente.getNumeroExpediente()), expediente);
+        }
+        Map<String, ComisionSeleccionDTO> convocatoria = new HashMap<>();
+        for (ComisionSeleccionDTO expediente : this.expedienteDAO
+                .listaComisionSeleccion(this.idConvocatoria, null)) {
+            convocatoria.put(this.normalizar(expediente.getNumeroExpediente()), expediente);
+        }
+
+        Set<String> leidos = new HashSet<>();
+        for (int numeroFila = 1; numeroFila <= hoja.getLastRowNum(); numeroFila++) {
+            HSSFRow fila = hoja.getRow(numeroFila);
+            if (fila == null) {
+                continue;
+            }
+            String numeroExpediente = this.textoCelda(formateador,
+                    fila.getCell(columnas.get(CAB_COMISION_EXPEDIENTE)));
+            String resultado = this.textoCelda(formateador,
+                    fila.getCell(columnas.get(CAB_COMISION_RESULTADO)));
+            String nif = this.textoCelda(formateador, fila.getCell(columnas.get(CAB_COMISION_NIF)));
+            if (numeroExpediente.isEmpty() && resultado.isEmpty() && nif.isEmpty()) {
+                continue; // fila en blanco
+            }
+            String prefijo = "Fila " + (numeroFila + 1)
+                    + (numeroExpediente.isEmpty() ? "" : " (expediente " + numeroExpediente + ")") + ": ";
+            int erroresAntes = errores.size();
+            String motivo = this.textoCelda(formateador, fila.getCell(columnas.get(CAB_COMISION_MOTIVO)));
+
+            // 2. Identificación de expedientes
+            if (numeroExpediente.isEmpty()) {
+                errores.add(prefijo + "falta el número de expediente.");
+                continue;
+            }
+            String clave = this.normalizar(numeroExpediente);
+            if (!leidos.add(clave)) {
+                errores.add(prefijo + "el expediente aparece más de una vez.");
+                continue;
+            }
+            ComisionSeleccionDTO enSaii = listado.get(clave);
+            if (enSaii == null) {
+                ComisionSeleccionDTO enConvocatoria = convocatoria.get(clave);
+                if (enConvocatoria == null) {
+                    errores.add(prefijo + "el expediente no existe en la convocatoria.");
+                } else {
+                    errores.add(prefijo + "el expediente no está en estado de propuesta de resolución (estado actual: "
+                            + this.valorExcel(enConvocatoria.getDsEstado()) + ").");
+                }
+                continue;
+            }
+
+            // 3. Integridad de datos de origen
+            if (!this.normalizar(nif).equals(this.normalizar(enSaii.getNif()))) {
+                errores.add(prefijo + "el NIF (" + nif + ") no coincide con el de SAII ("
+                        + this.valorExcel(enSaii.getNif()) + ").");
+            }
+            this.compararNumeroComision(errores, prefijo, CAB_COMISION_PUNTUACION,
+                    fila.getCell(columnas.get(CAB_COMISION_PUNTUACION)), formateador,
+                    enSaii.getPuntuacion() == null ? null : BigDecimal.valueOf(enSaii.getPuntuacion()));
+            this.compararNumeroComision(errores, prefijo, CAB_COMISION_ORDEN,
+                    fila.getCell(columnas.get(CAB_COMISION_ORDEN)), formateador,
+                    enSaii.getOrden() == null ? null : BigDecimal.valueOf(enSaii.getOrden()));
+            this.compararNumeroComision(errores, prefijo, CAB_COMISION_AYUDA,
+                    fila.getCell(columnas.get(CAB_COMISION_AYUDA)), formateador,
+                    enSaii.getCuantiaPropuesta() == null ? null
+                            : BigDecimal.valueOf(enSaii.getCuantiaPropuesta()));
+
+            // 4. Resultado obligatorio y válido
+            if (resultado.isEmpty()) {
+                errores.add(prefijo + "falta el Resultado Comisión.");
+            } else if (!resultadosAdmitidos.contains(resultado)) {
+                errores.add(prefijo + "el Resultado Comisión \"" + resultado
+                        + "\" no es válido; debe ser uno de: " + String.join(" / ", resultadosAdmitidos) + ".");
+            } else if (resultadosConMotivo.contains(resultadosComision.get(resultado)) && motivo.isEmpty()) {
+                // 6. Motivo de denegación (VMM 17/11/26 MD-3226); VMM 24/11/26 MD-3291: también Reserva y Suspenso
+                errores.add(prefijo + "el resultado es \"" + resultado
+                        + "\" y no se ha informado el Motivo / observaciones.");
+            }
+            // VMM 18/11/26 MD-3226: el motivo se graba en TL_MOTIVO_COMITE VARCHAR2(2000)
+            if (motivo.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 2000) {
+                errores.add(prefijo + "el Motivo / observaciones supera la longitud máxima (2000).");
+            }
+
+            if (errores.size() == erroresAntes) {
+                ComisionSeleccionDTO valida = new ComisionSeleccionDTO();
+                valida.setIdExpediente(enSaii.getIdExpediente());
+                valida.setNumeroExpediente(enSaii.getNumeroExpediente());
+                valida.setCuantiaPropuesta(enSaii.getCuantiaPropuesta());
+                valida.setIdEstadoComite(resultadosComision.get(resultado));
+                valida.setDsEstadoComite(resultado);
+                valida.setMotivo(motivo);
+                filasValidas.add(valida);
+            }
+        }
+
+        if (leidos.isEmpty() && errores.isEmpty()) {
+            errores.add("El archivo no contiene ningún expediente.");
+        }
+        return errores;
+    }
+
+    /**
+     * VMM 17/11/26 MD-3226: compara un dato numérico del Excel con el vigente en SAII (al céntimo).
+     */
+    private void compararNumeroComision(List<String> errores, String prefijo, String columna,
+            Cell celda, DataFormatter formateador, BigDecimal valorSaii) {
+        BigDecimal valorExcel;
+        try {
+            valorExcel = this.numeroCelda(formateador, celda);
+        } catch (NumberFormatException e) {
+            errores.add(prefijo + "el valor de \"" + columna + "\" ("
+                    + this.textoCelda(formateador, celda) + ") no es numérico.");
+            return;
+        }
+        boolean iguales = valorExcel == null ? valorSaii == null
+                : valorSaii != null && valorExcel.setScale(2, RoundingMode.HALF_UP)
+                        .compareTo(valorSaii.setScale(2, RoundingMode.HALF_UP)) == 0;
+        if (!iguales) {
+            errores.add(prefijo + "\"" + columna + "\" no coincide con SAII (Excel: "
+                    + (valorExcel == null ? "vacío" : valorExcel.toPlainString()) + ", SAII: "
+                    + (valorSaii == null ? "vacío" : valorSaii.toPlainString()) + ").");
+        }
+    }
+
+    /** VMM 17/11/26 MD-3226: texto de una celda tal como se ve en el Excel, sin espacios extremos. */
+    private String textoCelda(DataFormatter formateador, Cell celda) {
+        return celda == null ? "" : formateador.formatCellValue(celda).trim();
+    }
+
+    /**
+     * VMM 17/11/26 MD-3226: valor numérico de una celda (numérica o texto con coma o punto decimal).
+     *
+     * @return null si está vacía
+     * @throws NumberFormatException si el texto no es un número
+     */
+    private BigDecimal numeroCelda(DataFormatter formateador, Cell celda) {
+        if (celda == null) {
+            return null;
+        }
+        try {
+            return BigDecimal.valueOf(celda.getNumericCellValue());
+        } catch (IllegalStateException e) {
+            // no es una celda numérica: se interpreta su texto
+            String texto = this.textoCelda(formateador, celda);
+            if (texto.isEmpty()) {
+                return null;
+            }
+            if (texto.contains(",")) {
+                texto = texto.replace(".", "").replace(",", ".");
+            }
+            return new BigDecimal(texto);
+        }
+    }
+
+    /** VMM 17/11/26 MD-3226: para comparar números de expediente y NIF sin espacios ni mayúsculas. */
+    private String normalizar(String valor) {
+        return valor == null ? "" : valor.trim().toUpperCase();
+    }
+
+    /** VMM 17/11/26 MD-3226: clave con la que se protege la hoja del Excel de la Comisión. */
+    private static final String CLAVE_PROTECCION_EXCEL_COMISION = "SAIIComision";
+
+    /**
+     * VMM 18/11/26 MD-3226: nombre del Excel de la Comisión de selección:
+     * Expedientes_comision_seleccion_<cdAcronimo de la convocatoria>.
+     */
+    private String nombreFicheroComisionSeleccion() {
+        String acronimo = null;
+        if (this.convocatoriasBean != null && this.convocatoriasBean.getConvocatoriaDTO() != null
+                && this.idConvocatoria.equals(this.convocatoriasBean.getConvocatoriaDTO().getIdConvocatoria())) {
+            acronimo = this.convocatoriasBean.getConvocatoriaDTO().getCdAcronimo();
+        }
+        if (acronimo == null || acronimo.trim().isEmpty()) {
+            try {
+                ConvocatoriaDTO convocatoria = this.convocatoriaService.buscarId(this.idConvocatoria);
+                acronimo = convocatoria != null ? convocatoria.getCdAcronimo() : null;
+            } catch (ServiceException e) {
+                log.error(e.getMessage(), e);
+            }
+        }
+        String nombre = "Expedientes_comision_seleccion";
+        return acronimo == null || acronimo.trim().isEmpty() ? nombre
+                : nombre + "_" + acronimo.trim().replaceAll("[^A-Za-z0-9._-]+", "_");
+    }
+
+    /**
      * Exporta a Excel los expedientes de la Comisión de selección. Las columnas Resultado Comisión
-     * y Motivo / observaciones son las que debe completar la Comisión.
+     * y Motivo / observaciones son las que debe completar la Comisión; el resto de la hoja va
+     * protegida (MD-3226).
      */
     public void descargarExcelComisionSeleccion() {
         if (this.idConvocatoria == null) {
@@ -2288,17 +2871,24 @@ public class ResolucionConvBean {
                     IndexedColors.YELLOW);
             HSSFCellStyle estiloCabeceraConcedido = this.estiloCabeceraColor(libro,
                     IndexedColors.LIGHT_ORANGE);
+            // VMM 17/11/26 MD-3226: la hoja va protegida; solo se desbloquean las celdas de las dos
+            // últimas columnas (Resultado Comisión y Motivo / observaciones), que rellena el gestor
+            HSSFCellStyle estiloEditable = libro.createCellStyle();
+            estiloEditable.setLocked(false);
+            estiloEditable.setDataFormat(libro.createDataFormat().getFormat("@"));
 
             // Cabeceras: datos del expediente, desglose de lo solicitado, desglose de lo
             // financiable/concedido y, al final, el crédito acumulado y las columnas de la Comisión
             List<String> cabeceras = new ArrayList<>(Arrays.asList("Línea",
-                    "Nombre empresa / solicitante", "Expediente", "NIF", "Puntuación", "Orden"));
+                    "Nombre empresa / solicitante", "Expediente", "NIF", CAB_COMISION_PUNTUACION, "Orden"));
             int columnaInicioSolicitado = cabeceras.size();
             cabeceras.addAll(this.cabecerasDesgloseComision("SOL", "TOTAL SOLICITADO", importes));
             int columnaInicioConcedido = cabeceras.size();
             cabeceras.addAll(this.cabecerasDesgloseComision("CONC", "TOTAL CONCEDIDO", importes));
             int columnaFinConcedido = cabeceras.size();
             cabeceras.addAll(Arrays.asList("Ayuda solicitada", "Ayuda concedida", "Crédito acumulado", "Estado",
+                    // VMM 18/11/26 MD-3226: estados de las revisiones, solo en el Excel
+                    "Rev. administrativa", "Rev. requisitos", "Rev. evaluación", "Rev. financiación",
                     "Resultado Comisión", "Motivo / observaciones"));
 
             HSSFRow cabecera = hoja.createRow(0);
@@ -2349,16 +2939,25 @@ public class ResolucionConvBean {
                 celdaCredito.setCellValue(expediente.getCreditoAcumulado());
                 celdaCredito.setCellStyle(estiloImporte);
                 fila.createCell(columna++).setCellValue(this.valorExcel(expediente.getDsEstado()));
-                fila.createCell(columna++)
-                        .setCellValue(this.valorExcel(expediente.getResultadoComision()));
-                fila.createCell(columna).setCellValue(this.valorExcel(expediente.getMotivo()));
+                fila.createCell(columna++).setCellValue(this.valorExcel(expediente.getDsEstadoRevAdmin()));
+                fila.createCell(columna++).setCellValue(this.valorExcel(expediente.getDsEstadoRevRequi()));
+                fila.createCell(columna++).setCellValue(this.valorExcel(expediente.getDsEstadoRevEval()));
+                fila.createCell(columna++).setCellValue(this.valorExcel(expediente.getDsEstadoRevFinan()));
+                // VMM 17/11/26 MD-3226: Resultado Comisión y Motivo son las únicas celdas desbloqueadas
+                HSSFCell celdaResultado = fila.createCell(columna++);
+                celdaResultado.setCellValue(this.valorExcel(expediente.getResultadoComision()));
+                celdaResultado.setCellStyle(estiloEditable);
+                HSSFCell celdaMotivo = fila.createCell(columna);
+                celdaMotivo.setCellValue(this.valorExcel(expediente.getMotivo()));
+                celdaMotivo.setCellStyle(estiloEditable);
             }
 
             for (int columna = 0; columna < cabeceras.size(); columna++) {
                 hoja.autoSizeColumn(columna);
             }
 
-            // Resultado Comisión: desplegable en cada celda con los tres resultados posibles
+            // Resultado Comisión: desplegable en cada celda con los resultados posibles
+            // (VMM 24/11/26 MD-3291: Concedido, Desestimado, Reserva y Suspenso)
             String[] opcionesResultado = this.obtenerOpcionesResultadoComision();
             if (opcionesResultado.length > 0 && !expedientes.isEmpty()) {
                 int columnaResultado = cabeceras.indexOf("Resultado Comisión");
@@ -2382,9 +2981,12 @@ public class ResolucionConvBean {
                         Math.max(hoja.getColumnWidth(columnaResultado), (caracteres + 2) * 256)));
             }
 
+            // VMM 17/11/26 MD-3226: proteger la hoja (lo bloqueado no se puede modificar)
+            hoja.protectSheet(CLAVE_PROTECCION_EXCEL_COMISION);
+
             libro.write(salida);
             UtilesWeb.openFile(salida.toByteArray(), Constantes.Extensiones.XLS,
-                    "Expedientes_Comision_seleccion");
+                    this.nombreFicheroComisionSeleccion()); // VMM 18/11/26 MD-3226
         } catch (IOException e) {
             AtlasMessageUtils.addErrorMessageFromBundle(
                     ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_DESCARGAR_KO);
@@ -2796,10 +3398,9 @@ public class ResolucionConvBean {
      */
     public AtlasListAndCount<PropuestaResolucionDTO> obtenerConcedidoProvisional(final int index,
             final int pageSize, Object orderBean, Object filtros) {
-        return this.obtenerResolucionConcedidoProvisional(index, pageSize,
-                Arrays.asList(
-                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL,
-                        Constantes.EstadoExpediente.APROBADO_PROVISIONAL)); // 219
+        return this.obtenerResolucionProvisionalComite(index, pageSize,
+                Collections.singletonList(
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL)); // 256
     }
     
     /**
@@ -2823,16 +3424,22 @@ public class ResolucionConvBean {
                 idsEstado.add(idEstado);
             }
             
-//            Integer idEstadoPendRevisionAleg = this.utilConstantes.getGlobalCatalogosValores()
-//                    .get(Constantes.EstadoExpediente.PENDIENTE_REVISION_ALEGACIONES);
-//
-//            Integer idEstadoExclProvis = this.utilConstantes.getGlobalCatalogosValores()
-//                    .get(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL);
-            
             List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
-                    .listaPropuestaResolucion(this.idConvocatoria,
-                            idsEstado);
+                    .listaPropuestaResolucion(this.idConvocatoria, idsEstado);
             listado = this.agruparMotivosPropuestaResolucion(expedientes);
+
+            // Rellenar ayudaConcedida desde SAII_EXPEDIENTE_PRESUP
+            if (!listado.isEmpty()) {
+                List<Integer> idsExpediente = new ArrayList<>();
+                for (PropuestaResolucionDTO item : listado) {
+                    idsExpediente.add(item.getIdExpediente());
+                }
+                Map<Integer, Double> ayudas = this.expedienteDAO
+                        .obtenerAyudaConcedidaPorExpedientes(idsExpediente);
+                for (PropuestaResolucionDTO item : listado) {
+                    item.setAyudaConcedida(ayudas.get(item.getIdExpediente()));
+                }
+            }
         }
 
         resultado.setTotal(listado.size());
@@ -2846,6 +3453,7 @@ public class ResolucionConvBean {
         }
         return resultado;
     }
+
     
     /**
      * Agrupa en una sola fila los distintos requisitos incumplidos por un
@@ -2885,28 +3493,14 @@ public class ResolucionConvBean {
      */
     public AtlasListAndCount<PropuestaResolucionDTO> obtenerDesistidoProvisional(final int index,
             final int pageSize, Object orderBean, Object filtros) {
-        return this.obtenerResolucionConcedidoProvisional(index, pageSize,
+        return this.obtenerResolucionProvisionalComite(index, pageSize,
                 Arrays.asList(
-                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL,
-                        Constantes.EstadoExpediente.DENEGADO_PROVISIONAL)); // 218
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL, // 257
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL,     // 258
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL     // 1990
+                ));
     }
-    
-    /**
-     * Obtiene las propuestas desistidos provisionales
-     *
-     * @param index primer elemento de la página
-     * @param pageSize número de elementos de la página
-     * @param orderBean orden del listado
-     * @param filtros filtros del listado
-     * @return listado paginado de expedientes de exclusión
-     */
-    public AtlasListAndCount<PropuestaResolucionDTO> obtenerReservaProvisional(final int index,
-            final int pageSize, Object orderBean, Object filtros) {
-        return this.obtenerResolucionConcedidoProvisional(index, pageSize,
-                Arrays.asList(
-                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL,
-                        Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL)); // 255
-    }
+
     
     /**
      * Abre el diálogo de subida de propuesta resolución provisional
@@ -2934,16 +3528,10 @@ public class ResolucionConvBean {
             Integer idTramiteProv = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
 
-            List<Integer> estadosVisibles = Arrays.asList(
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), // 219
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL), // 218
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL) // 255
-                );
-            
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosVisibles);
+            List<Integer> estadosComite = this.obtenerIdsEstadosComiteProvisional();
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
             
             if (expedientes == null || expedientes.isEmpty()) {
                 return false;
@@ -3003,15 +3591,10 @@ public class ResolucionConvBean {
             if (this.archivoResolucion != null && this.archivoResolucion.getFileName() != null 
                     && !this.archivoResolucion.getFileName().isEmpty()) {
                 
-                // 2. OBTENER TODOS LOS EXPEDIENTES DE LAS 3 LISTAS DE LA PANTALLA
-                List<Integer> estadosVisibles = Arrays.asList(
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL)
-                );
-                
-                // Recuperamos en bloque todos los expedientes afectados en la subpestaña
-                List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosVisibles);
+                List<Integer> estadosComite = this.obtenerIdsEstadosComiteProvisional();
+
+                List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                        .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
 
                 if (expedientes == null || expedientes.isEmpty()) {
                     AtlasMessageUtils.addErrorMessage("No hay expedientes elegibles en ninguna de las listas para asociar la resolución.");
@@ -3117,16 +3700,10 @@ public class ResolucionConvBean {
             Integer idTramiteProv = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
             Integer idTipoDocProv = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL);
 
-            List<Integer> estadosVisibles = Arrays.asList(
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), // 219
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL), // 218
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL) // 255
-            );
-            
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosVisibles);
+            List<Integer> estadosComite = this.obtenerIdsEstadosComiteProvisional();
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
 
             if (expedientes == null || expedientes.isEmpty()) {
                 return Boolean.FALSE;
@@ -3156,16 +3733,10 @@ public class ResolucionConvBean {
             Integer idTipoDocProv = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL);
 
-            List<Integer> estadosVisibles = Arrays.asList(
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), // 219
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL), // 218
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL) // 255
-            );
-            
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosVisibles);
+            List<Integer> estadosComite = this.obtenerIdsEstadosComiteProvisional();
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
             
             Integer cdFicaDescarga = null;
             
@@ -3223,13 +3794,10 @@ public class ResolucionConvBean {
             Integer idTipoDocProv = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL);
 
-            List<Integer> estadosVisibles = Arrays.asList(
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL)
-            );
-            
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosVisibles);
+            List<Integer> estadosComite = this.obtenerIdsEstadosComiteProvisional();
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
 
             int insertados = 0;
             Integer idDocPtfrPadre = null; // Guardará el ID real del primer registro de la tabla
@@ -3238,7 +3806,7 @@ public class ResolucionConvBean {
             for (PropuestaResolucionDTO elemento : expedientes) {
                 Integer idExpediente = elemento.getIdExpediente();
                 try {
-                    if (this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(idExpediente, idTramiteProv)) {
+                    if (Boolean.TRUE.equals(this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(idExpediente, idTramiteProv))) {
                         continue;
                     }
 
@@ -3300,37 +3868,49 @@ public class ResolucionConvBean {
                         this.expedienteDocService.guardarConHistorico(documento, UserUtils.getUserName().toUpperCase());
 
                         // -----------------------------------------------------------------
-                        // ACTUALIZAR ID_ESTADO E ID_ESTADO_PROVISIONAL DEL EXPEDIENTE
+                        // NO ACTUALIZAMOS ESTADO, SÓLO CREAMOS EL IMPRESO DE ACEPTACIÓN
                         // -----------------------------------------------------------------
                         ExpedienteDTO expActualizar = this.expedienteService.buscarIdSimple(idExpediente, Boolean.TRUE);
-                        if (expActualizar != null && expActualizar.getEstadoDTO() != null) {
-                            Integer idEstadoActual = expActualizar.getEstadoDTO().getIdValor();
-                            
+                        if (expActualizar != null && expActualizar.getEstadoComiteDTO() != null) {
+                            Integer idEstadoComiteActual = expActualizar.getEstadoComiteDTO().getIdValor();
+//
                             Integer idPendConcedido = this.utilConstantes.getGlobalCatalogosValores()
-                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL);
-                            Integer idPendDesestimado = this.utilConstantes.getGlobalCatalogosValores()
-                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL);
-                            Integer idPendReserva = this.utilConstantes.getGlobalCatalogosValores()
-                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL);
-
-                            Integer constanteNuevoEstado = null;
-                            if (idPendConcedido.equals(idEstadoActual)) {
-                                constanteNuevoEstado = Constantes.EstadoExpediente.APROBADO_PROVISIONAL; // Mapea a 219
-                            } else if (idPendDesestimado.equals(idEstadoActual)) {
-                                constanteNuevoEstado = Constantes.EstadoExpediente.DENEGADO_PROVISIONAL; // Mapea a 218
-                            } else if (idPendReserva.equals(idEstadoActual)) {
-                                constanteNuevoEstado = Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL; // Mapea a 255
-                            }
-
-                            if (constanteNuevoEstado != null) {
-                                Integer idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores().get(constanteNuevoEstado);
-                                CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
+                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL); // 256
+//                            Integer idPendDesestimado = this.utilConstantes.getGlobalCatalogosValores()
+//                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL); // 257
+//                            Integer idPendReserva = this.utilConstantes.getGlobalCatalogosValores()
+//                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL); // 258
+//                            Integer idPendSuspenso = this.utilConstantes.getGlobalCatalogosValores()
+//                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL); // 1990
+//
+//                            Integer constanteNuevoEstado = null;
+                            if (Objects.equals(idPendConcedido, idEstadoComiteActual)) {
+//                                constanteNuevoEstado = Constantes.EstadoExpediente.APROBADO_PROVISIONAL; // 219
                                 
-                                expActualizar.setEstadoDTO(nuevoEstadoDTO);
-                                expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
-                                this.expedienteService.guardar(expActualizar);
-                            }
+                                ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService.buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
+                                
+                                 SolicitudDTO solicitudDTO = this.solicitudService.buscarPorExpediente(expActualizar.getIdExpediente());
+                                
+                                if (convocatoriaActDTO != null) {   
+                                    this.expedienteService.crearImpresosAceptacionExpdteProv(solicitudDTO, convocatoriaActDTO, expActualizar);
+                                }
+                                
+                            } // else if (Objects.equals(idPendDesestimado, idEstadoComiteActual)
+//                                    || Objects.equals(idPendReserva, idEstadoComiteActual)
+//                                    || Objects.equals(idPendSuspenso, idEstadoComiteActual)) {
+//                                constanteNuevoEstado = Constantes.EstadoExpediente.DENEGADO_PROVISIONAL; // 218
+//                            }
+//
+//                            if (constanteNuevoEstado != null) {
+//                                Integer idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores().get(constanteNuevoEstado);
+//                                CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
+//                                
+//                                expActualizar.setEstadoDTO(nuevoEstadoDTO);
+//                                expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
+//                                this.expedienteService.guardar(expActualizar);
+//                            }
                         }
+
                         
                         insertados++;
 
@@ -3369,14 +3949,10 @@ public class ResolucionConvBean {
             Integer idTramiteProv = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
 
-            // Recuperamos los expedientes de las 3 listas visibles en la pantalla
-            List<Integer> estadosVisibles = Arrays.asList(
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL),
-                this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL)
-            );
-            
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosVisibles);
+            List<Integer> estadosComite = this.obtenerIdsEstadosComiteProvisional();
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
 
             if (expedientes == null || expedientes.isEmpty()) {
                 return true; // Si no hay expedientes en pantalla, el botón no debe pulsarse
@@ -3385,7 +3961,7 @@ public class ResolucionConvBean {
             // Si detectamos que tan solo un expediente ya fue enviado a portafirmas, devolvemos true para deshabilitar
             for (PropuestaResolucionDTO elemento : expedientes) {
                 // Si tu arquitectura maneja EntityManager de JPA directo, un this.documentoPtfrService.refresh() o limpiar caché evita lecturas sucias
-                if (this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(elemento.getIdExpediente(), idTramiteProv)) {
+                if (Boolean.TRUE.equals(this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(elemento.getIdExpediente(), idTramiteProv))) {
                     return true; 
                 }
             }
@@ -3416,44 +3992,51 @@ public class ResolucionConvBean {
     public AtlasListAndCount<PropuestaResolucionDTO> obtenerConcedidoDefinitivo(final int index,
             final int pageSize, Object orderBean, Object filtros) {
         return this.obtenerResolucionConcedidoProvisional(index, pageSize,
-                Arrays.asList(
+                Arrays.asList(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO, // 260
                         Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO, // 253
-                        Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_ANTES_ACEPTADO          // 246
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO // 262
                 ));
     }
 
     public AtlasListAndCount<PropuestaResolucionDTO> obtenerDenegadoDefinitivo(final int index,
             final int pageSize, Object orderBean, Object filtros) {
         return this.obtenerResolucionConcedidoProvisional(index, pageSize,
-                Arrays.asList(
+                Arrays.asList(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO, // 261
                         Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO, // 254
-                        Constantes.EstadoExpediente.DENEGADO_DEFINITIVO
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO // 263
                 ));
     }
-    
- // =========================================================================
+
+    // =========================================================================
     // 2. SUBIDA Y REEMPLAZO DE FICA UNIFICADO (TRÁMITE 1918)
     // =========================================================================
     public void cargarFicheroPropuestaDefinitiva() {
         try {
             // Trámite 1918 = Resolución Convocatoria Definitiva
-            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores().get(1918);
-            // Ajusta la constante del tipo de documento correspondiente a Propuesta Resolución Definitiva
+            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO);
+            // Ajusta la constante del tipo de documento correspondiente a
+            // Propuesta Resolución Definitiva
             Integer idTipoDocDef = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA);
 
-            if (this.archivoPropuestaDefinitiva != null && this.archivoPropuestaDefinitiva.getFileName() != null
+            if (this.archivoPropuestaDefinitiva != null
+                    && this.archivoPropuestaDefinitiva.getFileName() != null
                     && !this.archivoPropuestaDefinitiva.getFileName().isEmpty()) {
 
                 List<Integer> estadosPendientes = Arrays.asList(
-                        this.utilConstantes.getGlobalCatalogosValores().get(253),
-                        this.utilConstantes.getGlobalCatalogosValores().get(254)
+                        this.utilConstantes.getGlobalCatalogosValores().get(
+                                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), // 260
+                        this.utilConstantes.getGlobalCatalogosValores().get(
+                                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO) // 261
                 );
 
-                List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosPendientes);
+                List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                        .listaPropuestaResolucion(this.idConvocatoria, estadosPendientes);
 
                 if (expedientes == null || expedientes.isEmpty()) {
-                    AtlasMessageUtils.addErrorMessage("No hay expedientes elegibles para asociar esta propuesta definitiva.");
+                    AtlasMessageUtils.addErrorMessage(
+                            "No hay expedientes elegibles para asociar esta propuesta definitiva.");
                     return;
                 }
 
@@ -3464,11 +4047,13 @@ public class ResolucionConvBean {
 
                 // Subida física única a FICA fuera del bucle
                 ExpedienteDocDTO docFicaUnico = new ExpedienteDocDTO();
-                docFicaUnico.setExpedienteDTO(this.expedienteService.buscarIdSimple(expedientes.get(0).getIdExpediente(), Boolean.FALSE));
-                docFicaUnico.setTipoDocumentoDTO(this.catalogosValoresService.buscarId(idTipoDocDef));
+                docFicaUnico.setExpedienteDTO(this.expedienteService
+                        .buscarIdSimple(expedientes.get(0).getIdExpediente(), Boolean.FALSE));
+                docFicaUnico
+                        .setTipoDocumentoDTO(this.catalogosValoresService.buscarId(idTipoDocDef));
                 docFicaUnico.setTramiteDTO(this.catalogosValoresService.buscarId(idTramiteDef));
-                docFicaUnico.setEstadoDTO(this.catalogosValoresService.buscarId(
-                        this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.REVISION_OK)));
+                docFicaUnico.setEstadoDTO(this.catalogosValoresService.buscarId(this.utilConstantes
+                        .getGlobalCatalogosValores().get(Constantes.EstadoDocumento.REVISION_OK)));
 
                 FicaMetadatos metadatosComunes = new FicaMetadatos();
                 metadatosComunes.setNombreFichero(this.archivoPropuestaDefinitiva.getFileName());
@@ -3488,19 +4073,25 @@ public class ResolucionConvBean {
                 for (PropuestaResolucionDTO elemento : expedientes) {
                     Integer idExpediente = elemento.getIdExpediente();
 
-                    // Reutilizamos tu buscador genérico por expediente, tipoDoc y trámite
-                    ExpedienteDocDTO documento = this.getDocumentoResolucionProvisional(idExpediente, idTipoDocDef, idTramiteDef);
+                    // Reutilizamos tu buscador genérico por expediente, tipoDoc
+                    // y trámite
+                    ExpedienteDocDTO documento = this.getDocumentoResolucionProvisional(
+                            idExpediente, idTipoDocDef, idTramiteDef);
 
-                    boolean esSustitucion = (documento != null && documento.getIdExpedienteDoc() != null);
+                    boolean esSustitucion = (documento != null
+                            && documento.getIdExpedienteDoc() != null);
                     if (!esSustitucion) {
                         documento = new ExpedienteDocDTO();
                     }
 
-                    documento.setExpedienteDTO(this.expedienteService.buscarIdSimple(idExpediente, Boolean.FALSE));
-                    documento.setTipoDocumentoDTO(this.catalogosValoresService.buscarId(idTipoDocDef));
+                    documento.setExpedienteDTO(
+                            this.expedienteService.buscarIdSimple(idExpediente, Boolean.FALSE));
+                    documento.setTipoDocumentoDTO(
+                            this.catalogosValoresService.buscarId(idTipoDocDef));
                     documento.setTramiteDTO(this.catalogosValoresService.buscarId(idTramiteDef));
-                    documento.setEstadoDTO(this.catalogosValoresService.buscarId(
-                            this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.REVISION_OK)));
+                    documento.setEstadoDTO(this.catalogosValoresService
+                            .buscarId(this.utilConstantes.getGlobalCatalogosValores()
+                                    .get(Constantes.EstadoDocumento.REVISION_OK)));
 
                     documento.setFicaMetadatos(metadatosComunes);
                     documento.setCdFica(nuevoCdFica);
@@ -3510,24 +4101,28 @@ public class ResolucionConvBean {
                         this.ficaService.actualizarMetadatos(nuevoCdFica, metadatosComunes);
                     }
 
-                    this.expedienteDocService.guardarConHistorico(documento, UserUtils.getUserName().toUpperCase());
+                    this.expedienteDocService.guardarConHistorico(documento,
+                            UserUtils.getUserName().toUpperCase());
                     guardados++;
                 }
 
                 if (guardados > 0) {
-                    AtlasMessageUtils.addInfoMessageFromBundle(ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_OK);
+                    AtlasMessageUtils.addInfoMessageFromBundle(
+                            ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_OK);
                     this.mostrarMensajeElegirFicheroPropDef = false;
                     this.archivoPropuestaDefinitiva = null;
                     this.cerrarSubirResolucionDefinitivaDialog();
                 } else {
-                    AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_KO);
+                    AtlasMessageUtils.addErrorMessageFromBundle(
+                            ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_KO);
                 }
             } else {
                 this.mostrarMensajeElegirFicheroPropDef = true;
                 PrimefacesUtils.mostrarPopupPF("dialogSubirPropuestaResolucionDefinitiva");
             }
         } catch (Exception e) {
-            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_KO);
+            AtlasMessageUtils
+                    .addErrorMessageFromBundle(ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_KO);
             log.error("Error al subir la propuesta de resolución definitiva: " + e.getMessage(), e);
         }
     }
@@ -3537,14 +4132,22 @@ public class ResolucionConvBean {
     // =========================================================================
     public void descargarFicheroPropuestaDefinitiva() {
         try {
-            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores().get(1918);
+            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO); // 1918
             Integer idTipoDocDef = this.utilConstantes.getGlobalCatalogosValores()
-                    .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA);
+                    .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA); // 303
 
             List<Integer> estadosVisibles = Arrays.asList(
-                    this.utilConstantes.getGlobalCatalogosValores().get(253),
-                    this.utilConstantes.getGlobalCatalogosValores().get(254),
-                    this.utilConstantes.getGlobalCatalogosValores().get(246),
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), // 253
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO), // 254
+                    this.utilConstantes.getGlobalCatalogosValores()
+                            .get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_ANTES_ACEPTADO), // 246
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), // 260
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO), // 261        
                     this.utilConstantes.getGlobalCatalogosValores()
                             .get(Constantes.EstadoExpediente.DENEGADO_DEFINITIVO));
 
@@ -3577,7 +4180,7 @@ public class ResolucionConvBean {
             log.error("Error al descargar la propuesta definitiva: " + e.getMessage(), e);
         }
     }
-    
+
     // =========================================================================
     // 4. ENVÍO A PORTAFIRMAS Y ACTUALIZACIÓN A ESTADO 246
     // =========================================================================
@@ -3589,15 +4192,17 @@ public class ResolucionConvBean {
             if (this.convocatoriaDTO == null) {
                 this.convocatoriaDTO = this.convocatoriaService.buscarId(this.idConvocatoria);
             }
-            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores().get(1918);
+            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO); // 1918
             Integer idTipoDocDef = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA);
             List<Integer> estadosPendientes = Arrays.asList(
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO));
-            
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria,
-                    estadosPendientes);
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), // 260
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO)); // 261
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucion(this.idConvocatoria, estadosPendientes);
 
             int insertados = 0;
             Integer idDocPtfrPadre = null;
@@ -3605,8 +4210,8 @@ public class ResolucionConvBean {
             for (PropuestaResolucionDTO elemento : expedientes) {
                 Integer idExpediente = elemento.getIdExpediente();
                 try {
-                    if (this.documentoPtfrService
-                            .consultarDocumentoPortafirmaPorTramite(idExpediente, idTramiteDef)) {
+                    if (Boolean.TRUE.equals(this.documentoPtfrService
+                            .consultarDocumentoPortafirmaPorTramite(idExpediente, idTramiteDef))) {
                         continue;
                     }
                     ExpedienteDocDTO documento = this.getDocumentoResolucionProvisional(
@@ -3624,14 +4229,18 @@ public class ResolucionConvBean {
                                     null, null);
                     if (Boolean.TRUE.equals(insertadoCorrectamente)) {
                         List<AtlasFilter> filtrosPtfr = new ArrayList<>();
-                        filtrosPtfr.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
-                        filtrosPtfr.add(new AtlasFilter("idExpediente", idExpediente, Operador.EQUALS));
-                        filtrosPtfr.add(new AtlasFilter("tramite.idValor", idTramiteDef, Operador.EQUALS));
+                        filtrosPtfr.add(
+                                new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+                        filtrosPtfr.add(
+                                new AtlasFilter("idExpediente", idExpediente, Operador.EQUALS));
+                        filtrosPtfr.add(
+                                new AtlasFilter("tramite.idValor", idTramiteDef, Operador.EQUALS));
 
                         List<AtlasSort> ordenPtfr = new ArrayList<>();
                         ordenPtfr.add(new AtlasSort("idDocumentoPtfr", false));
 
-                        List<DocumentoPtfrDTO> listaPtfr = this.documentoPtfrService.buscar(0, 1, filtrosPtfr, ordenPtfr);
+                        List<DocumentoPtfrDTO> listaPtfr = this.documentoPtfrService.buscar(0, 1,
+                                filtrosPtfr, ordenPtfr);
 
                         if (listaPtfr != null && !listaPtfr.isEmpty()) {
                             DocumentoPtfrDTO registroCreado = listaPtfr.get(0);
@@ -3650,32 +4259,44 @@ public class ResolucionConvBean {
                                         Constantes.EstadoDocumento.ENVIO_COLA_NOTIFICACIONES)));
                         this.expedienteDocService.guardarConHistorico(documento,
                                 UserUtils.getUserName().toUpperCase());
-                        // Actualización de estados del expediente (253 -> 246,
-                        // 254 -> Denegado definitivo)
+                        // Actualización de estados del expediente (260 -> 253,
+                        // 261 -> 254)
                         ExpedienteDTO expActualizar = this.expedienteService
                                 .buscarIdSimple(idExpediente, Boolean.TRUE);
                         if (expActualizar != null && expActualizar.getEstadoDTO() != null) {
                             Integer idEstadoActual = expActualizar.getEstadoDTO().getIdValor();
                             Integer idPropConcedidoDef = this.utilConstantes
-                                    .getGlobalCatalogosValores().get(253);
+                                    .getGlobalCatalogosValores()
+                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 260
                             Integer idPropDenegadoDef = this.utilConstantes
-                                    .getGlobalCatalogosValores().get(254);
+                                    .getGlobalCatalogosValores()
+                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 261
                             Integer idNuevoEstado = null;
                             if (idPropConcedidoDef != null
                                     && idPropConcedidoDef.equals(idEstadoActual)) {
                                 idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores()
-                                        .get(246); // Concedido definitivo
+                                        .get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 253
+                                
+                                // creamos el impreso sólo si pasa al estado 253 y el IT_ACEPTA_PROV = N
+                                if (Boolean.FALSE.equals(this.convocatoriaDTO.getItAceptaProv()) || this.convocatoriaDTO.getItAceptaProv() == null) {
+                                    ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService.buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
+                                    SolicitudDTO solicitudDTO = this.solicitudService.buscarPorExpediente(expActualizar.getIdExpediente());
+                                    if (convocatoriaActDTO != null) {   
+                                        this.expedienteService.crearImpresosAceptacionExpdteDef(solicitudDTO, convocatoriaActDTO, expActualizar);
+                                    }
+                                }
+                                
                             } else if (idPropDenegadoDef != null
                                     && idPropDenegadoDef.equals(idEstadoActual)) {
                                 idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores()
-                                        .get(Constantes.EstadoExpediente.DENEGADO_DEFINITIVO);
+                                        .get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 254
                             }
                             if (idNuevoEstado != null) {
                                 CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService
                                         .buscarId(idNuevoEstado);
                                 if (nuevoEstadoDTO != null) {
                                     expActualizar.setEstadoDTO(nuevoEstadoDTO);
-                                    expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
+//                                    expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
                                     this.expedienteService.guardar(expActualizar);
                                 }
                             }
@@ -3700,28 +4321,49 @@ public class ResolucionConvBean {
             AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
         }
     }
-    
+
     // =========================================================================
     // 5. MÉTODOS DE HABILITACIÓN / BLOQUEO DE BOTONES
     // =========================================================================
     public boolean habilitarBotonSubirPropuestaDefinitiva(Boolean esModoConsulta) {
         Integer idConv = this.obtenerIdConvocatoriaActual();
-        if (idConv == null || Boolean.TRUE.equals(esModoConsulta)
-                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
+        if (idConv == null) {
+            log.debug("habilitarBotonSubirPropuestaDefinitiva -> false: idConv null");
+            return false;
+        }
+        if (Boolean.TRUE.equals(esModoConsulta)
+                || (this.convocatoriasBean != null && Boolean.TRUE.equals(this.convocatoriasBean.isModoConsulta()))) {
+            log.debug("habilitarBotonSubirPropuestaDefinitiva -> false: modoConsulta true");
+            return false;
+        }
+        if (Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
+            log.debug("habilitarBotonSubirPropuestaDefinitiva -> false: rolGestorExterno");
+            return false;
+        }
+        if (this.hayRegistrosEnPendienteGestionDefinitivo()) {
+            log.debug("habilitarBotonSubirPropuestaDefinitiva -> false: hay registros en Pendiente gestion");
             return false;
         }
         try {
-            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores().get(1918);
+            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO); // 1918
             List<Integer> estadosPendientes = Arrays.asList(
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO)
-            );
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosPendientes);
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), // 260
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO)); // 261
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucion(idConv, estadosPendientes);
             if (expedientes == null || expedientes.isEmpty()) {
+                log.debug("habilitarBotonSubirPropuestaDefinitiva -> false: sin expedientes en 260/261");
                 return false;
             }
             for (PropuestaResolucionDTO elemento : expedientes) {
-                if (this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(elemento.getIdExpediente(), idTramiteDef)) {
+                if (Boolean.TRUE.equals(this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(
+                        elemento.getIdExpediente(), idTramiteDef))) {
+                    log.debug("habilitarBotonSubirPropuestaDefinitiva -> false: expediente {} ya enviado a PTFR",
+                            elemento.getIdExpediente());
                     return false;
                 }
             }
@@ -3731,7 +4373,7 @@ public class ResolucionConvBean {
             return false;
         }
     }
-    
+
     private Integer obtenerIdConvocatoriaActual() {
         if (this.idConvocatoria != null) {
             return this.idConvocatoria;
@@ -3742,27 +4384,37 @@ public class ResolucionConvBean {
         return this.idConvocatoria;
     }
 
-
     public Boolean habilitarDescargarPropuestaDefinitiva() {
-        if (this.idConvocatoria == null || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        if (idConv == null || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
             return Boolean.FALSE;
         }
         try {
-            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores().get(1918);
+            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO); // 1918
             Integer idTipoDocDef = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA);
-            List<Integer> estadosVisibles = Arrays.asList(
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_ANTES_ACEPTADO),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_DEFINITIVO)
-            );
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosVisibles);
+            List<Integer> estadosVisibles = Arrays.asList(this.utilConstantes
+                    .getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), // 260
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO), // 261
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO)); // 253
+//                    this.utilConstantes.getGlobalCatalogosValores().get(
+//                            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO), // 254
+//                    this.utilConstantes.getGlobalCatalogosValores()
+//                            .get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_ANTES_ACEPTADO), // 246
+//                    this.utilConstantes.getGlobalCatalogosValores()
+//                            .get(Constantes.EstadoExpediente.DENEGADO_DEFINITIVO)); // 222
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucion(idConv, estadosVisibles);
             if (expedientes == null || expedientes.isEmpty()) {
                 return Boolean.FALSE;
             }
             for (PropuestaResolucionDTO elemento : expedientes) {
-                ExpedienteDocDTO documento = this.getDocumentoResolucionProvisional(elemento.getIdExpediente(), idTipoDocDef, idTramiteDef);
+                ExpedienteDocDTO documento = this.getDocumentoResolucionProvisional(
+                        elemento.getIdExpediente(), idTipoDocDef, idTramiteDef);
                 if (documento != null && documento.getCdFica() != null) {
                     return Boolean.TRUE;
                 }
@@ -3774,29 +4426,36 @@ public class ResolucionConvBean {
     }
 
     public boolean habilitarEnviarPropuestaDefPortafirmas(Boolean esModoConsulta) {
-        if (this.idConvocatoria == null || Boolean.TRUE.equals(esModoConsulta)
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        if (idConv == null || Boolean.TRUE.equals(esModoConsulta)
                 || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
             return false;
         }
         try {
-            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores().get(1918);
+            Integer idTramiteDef = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO); // 1918
             Integer idTipoDocDef = this.utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA);
             List<Integer> estadosPendientes = Arrays.asList(
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO),
-                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO)
-            );
-            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO.listaPropuestaResolucion(this.idConvocatoria, estadosPendientes);
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), // 260
+                    this.utilConstantes.getGlobalCatalogosValores().get(
+                            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO)); // 261
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucion(idConv, estadosPendientes);
             if (expedientes == null || expedientes.isEmpty()) {
                 return false;
             }
             boolean existeFichero = false;
             for (PropuestaResolucionDTO elemento : expedientes) {
-                if (this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(elemento.getIdExpediente(), idTramiteDef)) {
+                if (Boolean.TRUE
+                        .equals(this.documentoPtfrService.consultarDocumentoPortafirmaPorTramite(
+                                elemento.getIdExpediente(), idTramiteDef))) {
                     return false;
                 }
                 if (!existeFichero) {
-                    ExpedienteDocDTO doc = this.getDocumentoResolucionProvisional(elemento.getIdExpediente(), idTipoDocDef, idTramiteDef);
+                    ExpedienteDocDTO doc = this.getDocumentoResolucionProvisional(
+                            elemento.getIdExpediente(), idTipoDocDef, idTramiteDef);
                     if (doc != null && doc.getCdFica() != null) {
                         existeFichero = true;
                     }
@@ -3808,6 +4467,461 @@ public class ResolucionConvBean {
             return false;
         }
     }
-
     
+    private AtlasListAndCount<PropuestaResolucionDTO> obtenerResolucionProvisionalComite(
+            int index, int pageSize, List<Integer> estados) {
+        AtlasListAndCount<PropuestaResolucionDTO> resultado = new AtlasListAndCount<>();
+        List<PropuestaResolucionDTO> listado = new ArrayList<>();
+
+        if (this.idConvocatoria != null) {
+            List<Integer> idsEstadoComite = new ArrayList<>();
+            for (Integer estado : estados) {
+                idsEstadoComite.add(this.utilConstantes.getGlobalCatalogosValores().get(estado));
+            }
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionComite(this.idConvocatoria, idsEstadoComite);
+            listado = this.agruparMotivosPropuestaResolucion(expedientes);
+        }
+
+        resultado.setTotal(listado.size());
+        if (pageSize < 0) {
+            resultado.setResultados(listado);
+        } else if (index < listado.size()) {
+            resultado.setResultados(new ArrayList<>(
+                    listado.subList(index, Math.min(index + pageSize, listado.size()))));
+        } else {
+            resultado.setResultados(new ArrayList<>());
+        }
+        return resultado;
+    }
+
+    public boolean habilitarEnviarPropuestaProvPortafirmas(Boolean esModoConsulta) {
+        if (this.idConvocatoria == null || Boolean.TRUE.equals(esModoConsulta)
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
+            return false;
+        }
+
+        try {
+            Integer idTramiteProv = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
+            Integer idTipoDocProv = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL);
+
+            List<Integer> estadosComite = this.obtenerIdsEstadosComiteProvisional();
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
+
+            if (expedientes == null || expedientes.isEmpty()) {
+                return false;
+            }
+
+            // Habilitamos si existe al menos UN expediente pendiente de enviar que ya tenga fichero FICA subido
+            for (PropuestaResolucionDTO elemento : expedientes) {
+                boolean yaEnviado = Boolean.TRUE.equals(this.documentoPtfrService
+                        .consultarDocumentoPortafirmaPorTramite(elemento.getIdExpediente(), idTramiteProv));
+                if (!yaEnviado) {
+                    ExpedienteDocDTO doc = this.getDocumentoResolucionProvisional(
+                            elemento.getIdExpediente(), idTipoDocProv, idTramiteProv);
+                    if (doc != null && doc.getCdFica() != null) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        } catch (Exception e) {
+            log.error("Error en habilitarEnviarPropuestaProvPortafirmas", e);
+            return false;
+        }
+    }
+
+    private List<Integer> obtenerIdsEstadosComiteProvisional() {
+        List<Integer> estadosComite = new ArrayList<>();
+        for (Integer constante : Arrays.asList(
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL,   // 256
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL, // 257
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL,     // 258
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL     // 1990
+        )) {
+            Integer idValor = this.utilConstantes.getGlobalCatalogosValores().get(constante);
+            if (idValor != null) {
+                estadosComite.add(idValor);
+            }
+        }
+        return estadosComite;
+    }
+
+    public AtlasListAndCount<PropuestaResolucionDTO> obtenerOtrosEstadosDefinitivo(
+            final int index, final int pageSize, Object orderBean, Object filtros) {
+        AtlasListAndCount<PropuestaResolucionDTO> resultado = new AtlasListAndCount<>();
+        List<PropuestaResolucionDTO> listado = new ArrayList<>();
+
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        if (idConv != null) {
+            List<Integer> idsEstadoExcluir = new ArrayList<>();
+            for (Integer estado : Arrays.asList(
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO, // 260
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO,  // 261
+                    Constantes.EstadoExpediente.INICIADA,                                            // 200
+                    Constantes.EstadoExpediente.EXCLUIDO,                                            // 214
+                    Constantes.EstadoExpediente.DESISTIDO,                                           // 213
+                    Constantes.EstadoExpediente.DENEGADO_DEFINITIVO,                                 // 222 (Desestimado definitivo)
+                    Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO,                                // 223 (Concedido definitivo)
+                    Constantes.EstadoExpediente.RECHAZADO_DEFINITIVO,                                // 226 (Rechazado definitivo)
+                    Constantes.EstadoExpediente.RENUNCIA_EXPRESA                                     // 220 (Renuncia expresa)
+                    
+                    ,
+                    Constantes.EstadoExpediente.EXCLUIDO,                                           // 214
+                    Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL,                              // 249
+                    Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_EXCLUSION_DEFINITIVO,          // 251
+                    Constantes.EstadoExpediente.DESISTIDO,                                          // 213
+                    Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DESISTIMIENTO_DEFINITIVO,      // 213
+                    Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL                               // 248
+                    
+                    ,
+                    Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO,  // 253
+                    Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO    // 254
+                    
+                    ,
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO,  // 262
+                    Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO    // 263
+                    
+//                    ,
+//                    Constantes.EstadoExpediente.EN_TRAMITACION_PRESENTADA,
+//                    Constantes.EstadoExpediente.PENDIENTE_SUBSANACION_REQUISITOS,
+//                    Constantes.EstadoExpediente.APROBADO_PROVISIONAL,
+//                    Constantes.EstadoExpediente.DENEGADO_PROVISIONAL
+                    
+            )) {
+
+                Integer idValor = this.utilConstantes.getGlobalCatalogosValores().get(estado);
+                if (idValor != null) {
+                    idsEstadoExcluir.add(idValor);
+                }
+            }
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucionExcluyendoEstados(idConv, idsEstadoExcluir);
+            listado = this.agruparMotivosPropuestaResolucion(expedientes);
+        }
+
+        resultado.setTotal(listado.size());
+        if (pageSize < 0) {
+            resultado.setResultados(listado);
+        } else if (index < listado.size()) {
+            resultado.setResultados(new ArrayList<>(
+                    listado.subList(index, Math.min(index + pageSize, listado.size()))));
+        } else {
+            resultado.setResultados(new ArrayList<>());
+        }
+        return resultado;
+    }
+
+    /**
+     * Consulta una sola vez por petición si SAII_CONVOCATORIA.IT_NOTIF_RES_DEF = 'N'
+     * (oculta botones) o 'S'/NULL (muestra botones y activa control de pendientes).
+     */
+    private void cargarIndicadoresConvocatoriaPropuestaDefinitiva() {
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        if (idConv == null) {
+            return;
+        }
+        if (idConv.equals(this.idConvocatoriaIndicadoresConsultados)) {
+            return;
+        }
+        this.idConvocatoriaIndicadoresConsultados = idConv;
+
+        Convocatoria entidad = this.convocatoriaDAO.find(idConv);
+        String itNotifResDef = entidad != null ? entidad.getItNotifResDef() : null;
+
+        // Botones ocultos solo cuando es 'N'
+        this.mostrarBotoneraPropDef = !"N".equalsIgnoreCase(itNotifResDef);
+
+        // Mensaje y bloqueo de subida SOLO cuando es exactamente 'S'
+        this.notifResDefActivo = "S".equalsIgnoreCase(itNotifResDef);
+
+        // Indicador para mostrar el botón "Confirmar la resolución definitiva"
+        this.notifResDefInactivo = "N".equalsIgnoreCase(itNotifResDef);
+    }
+
+
+
+    /**
+     * Oculta la botonera de Propuesta Resolución Definitiva cuando IT_NOTIF_RES_DEF = 'N'.
+     */
+    public boolean habilitarBotoneraPropuestaDefinitiva() {
+        this.cargarIndicadoresConvocatoriaPropuestaDefinitiva();
+        return this.mostrarBotoneraPropDef;
+    }
+
+//    /**
+//     * Muestra el mensaje superior y bloquea la subida en Definitiva siempre que
+//     * SAII_CONVOCATORIA.IT_NOTIF_RES_DEF = 'S', sin depender de la tabla Pendiente gestión.
+//     */
+//    public boolean isExistenExpedientesPendientesGestionDefinitivo() {
+//        this.cargarIndicadoresConvocatoriaPropuestaDefinitiva();
+//        return this.notifResDefActivo;
+//    }
+    
+    /**
+     * Comprueba una sola vez por petición si existen registros en la tabla Pendiente gestión.
+     */
+    private boolean hayRegistrosEnPendienteGestionDefinitivo() {
+        if (this.existenPendientesGestionDefinitivo == null) {
+            AtlasListAndCount<PropuestaResolucionDTO> resultado =
+                    this.obtenerOtrosEstadosDefinitivo(0, 1, null, null);
+            this.existenPendientesGestionDefinitivo =
+                    resultado != null && resultado.getTotal() > 0;
+        }
+        return this.existenPendientesGestionDefinitivo;
+    }
+
+    /**
+     * Renderiza el botón (habilitado o deshabilitado) cuando IT_NOTIF_RES_DEF = 'N'.
+     */
+    public boolean mostrarBotonConfirmarResolucionDefinitiva() {
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        if (idConv == null || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
+            return false;
+        }
+        this.cargarIndicadoresConvocatoriaPropuestaDefinitiva();
+        return this.notifResDefInactivo;
+    }
+
+    /**
+     * Habilita el botón solo si no hay pendientes de gestión, no está en modo consulta
+     * y existe al menos un expediente en 260 o 261 pendiente de confirmar.
+     */
+    public boolean habilitarBotonConfirmarResolucionDefinitiva(Boolean esModoConsulta) {
+        if (!this.mostrarBotonConfirmarResolucionDefinitiva()) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(esModoConsulta)
+                || (this.convocatoriasBean != null && Boolean.TRUE.equals(this.convocatoriasBean.isModoConsulta()))) {
+            return false;
+        }
+        if (this.hayRegistrosEnPendienteGestionDefinitivo()) {
+            return false;
+        }
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        List<Integer> estadosOrigen = Arrays.asList(
+                this.utilConstantes.getGlobalCatalogosValores().get(
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO),
+                this.utilConstantes.getGlobalCatalogosValores().get(
+                        Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO));
+        List<PropuestaResolucionDTO> pendientes = this.expedienteDAO
+                .listaPropuestaResolucion(idConv, estadosOrigen);
+        return pendientes != null && !pendientes.isEmpty();
+    }
+
+
+    /**
+     * Ejecuta el paso de estado: 260 -> 262 y 261 -> 263.
+     */
+    public void confirmarResolucionDefinitiva() {
+        if (!this.habilitarBotonConfirmarResolucionDefinitiva(null)) {
+            this.cerrarDialogConfirmarResolucionDefinitiva();
+            return;
+        }
+        try {
+            Integer idConv = this.obtenerIdConvocatoriaActual();
+            Integer idEstado260 = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 260
+            Integer idEstado261 = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 261
+            Integer idEstado262 = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO); // 262
+            Integer idEstado263 = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO); // 263
+
+            CatalogosValoresDTO estado262DTO = this.catalogosValoresService.buscarId(idEstado262);
+            CatalogosValoresDTO estado263DTO = this.catalogosValoresService.buscarId(idEstado263);
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucion(idConv, Arrays.asList(idEstado260, idEstado261));
+
+            for (PropuestaResolucionDTO item : expedientes) {
+                ExpedienteDTO exp = this.expedienteService.buscarIdSimple(item.getIdExpediente(), Boolean.TRUE);
+                if (exp != null && exp.getEstadoDTO() != null) {
+                    Integer estadoActual = exp.getEstadoDTO().getIdValor();
+                    if (Objects.equals(idEstado260, estadoActual) && estado262DTO != null) {
+                        exp.setEstadoDTO(estado262DTO);
+                        this.expedienteService.guardar(exp);
+                    } else if (Objects.equals(idEstado261, estadoActual) && estado263DTO != null) {
+                        exp.setEstadoDTO(estado263DTO);
+                        this.expedienteService.guardar(exp);
+                    }
+                }
+            }
+
+            this.cerrarDialogConfirmarResolucionDefinitiva();
+            AtlasMessageUtils.addInfoMessage("Resolución definitiva confirmada correctamente.");
+        } catch (Exception e) {
+            log.error("Error al confirmar la resolución definitiva", e);
+            this.cerrarDialogConfirmarResolucionDefinitiva();
+            AtlasMessageUtils.addErrorMessage("Error al confirmar la resolución definitiva.");
+        }
+    }
+
+    /**
+     * Abre el popup de confirmación.
+     */
+    public void abrirDialogConfirmarResolucionDefinitiva() {
+        if (!this.habilitarBotonConfirmarResolucionDefinitiva(null)) {
+            return;
+        }
+        PrimefacesUtils.mostrarPopupPF("dialogConfirmarResolucionDefinitiva");
+    }
+
+    public void cerrarDialogConfirmarResolucionDefinitiva() {
+        PrimefacesUtils.ocultarPopupPF("dialogConfirmarResolucionDefinitiva");
+    }
+
+    /**
+     * Calcula N y M directamente al renderizar el mensaje del diálogo.
+     */
+    public String getMensajeConfirmarResolucionDefinitiva() {
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        int totalConcedido = 0;
+        int totalDenegado = 0;
+
+        if (idConv != null) {
+            Integer idEstado260 = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 260
+            Integer idEstado261 = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 261
+
+            List<PropuestaResolucionDTO> lista260 = this.expedienteDAO
+                    .listaPropuestaResolucion(idConv, Collections.singletonList(idEstado260));
+            List<PropuestaResolucionDTO> lista261 = this.expedienteDAO
+                    .listaPropuestaResolucion(idConv, Collections.singletonList(idEstado261));
+
+            totalConcedido = this.agruparMotivosPropuestaResolucion(lista260).size();
+            totalDenegado = this.agruparMotivosPropuestaResolucion(lista261).size();
+        }
+
+        return "Se marcarán " + totalConcedido
+                + " expedientes como propuesta de resolución concedido definitivo y "
+                + totalDenegado
+                + " como propuesta de resolución denegado definitivo. Esta acción no se notifica al solicitante. ¿Desea continuar?";
+    }
+
+    /**
+     * Habilita el botón Revertir cuando IT_NOTIF_RES_DEF = 'N', no está en modo consulta
+     * y existe al menos un expediente ya confirmado en estado 262 o 263.
+     */
+    public boolean habilitarBotonRevertirResolucionDefinitiva(Boolean esModoConsulta) {
+        if (!this.mostrarBotonConfirmarResolucionDefinitiva()) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(esModoConsulta)
+                || (this.convocatoriasBean != null && Boolean.TRUE.equals(this.convocatoriasBean.isModoConsulta()))) {
+            return false;
+        }
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        Integer idEstado262 = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO);
+        Integer idEstado263 = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO);
+
+        List<Integer> estadosConfirmados = new ArrayList<>();
+        if (idEstado262 != null) {
+            estadosConfirmados.add(idEstado262);
+        }
+        if (idEstado263 != null) {
+            estadosConfirmados.add(idEstado263);
+        }
+        if (estadosConfirmados.isEmpty()) {
+            return false;
+        }
+
+        List<PropuestaResolucionDTO> confirmados = this.expedienteDAO
+                .listaPropuestaResolucion(idConv, estadosConfirmados);
+        return confirmados != null && !confirmados.isEmpty();
+    }
+
+    public void abrirDialogRevertirResolucionDefinitiva() {
+        if (!this.habilitarBotonRevertirResolucionDefinitiva(null)) {
+            return;
+        }
+        PrimefacesUtils.mostrarPopupPF("dialogRevertirResolucionDefinitiva");
+    }
+
+    public void cerrarDialogRevertirResolucionDefinitiva() {
+        PrimefacesUtils.ocultarPopupPF("dialogRevertirResolucionDefinitiva");
+    }
+
+    public String getMensajeRevertirResolucionDefinitiva() {
+        Integer idConv = this.obtenerIdConvocatoriaActual();
+        int totalConcedido = 0;
+        int totalDenegado = 0;
+
+        if (idConv != null) {
+            Integer idEstado262 = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO);
+            Integer idEstado263 = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO);
+
+            if (idEstado262 != null) {
+                List<PropuestaResolucionDTO> lista262 = this.expedienteDAO
+                        .listaPropuestaResolucion(idConv, Collections.singletonList(idEstado262));
+                totalConcedido = this.agruparMotivosPropuestaResolucion(lista262).size();
+            }
+            if (idEstado263 != null) {
+                List<PropuestaResolucionDTO> lista263 = this.expedienteDAO
+                        .listaPropuestaResolucion(idConv, Collections.singletonList(idEstado263));
+                totalDenegado = this.agruparMotivosPropuestaResolucion(lista263).size();
+            }
+        }
+
+        return "Se revertirán " + totalConcedido
+                + " expedientes a pendiente propuesta de resolución concedido definitivo y "
+                + totalDenegado
+                + " a pendiente propuesta de resolución denegado definitivo. ¿Desea continuar?";
+    }
+
+    /**
+     * Revierte el paso de estado: 262 -> 260 y 263 -> 261.
+     */
+    public void revertirResolucionDefinitiva() {
+        if (!this.habilitarBotonRevertirResolucionDefinitiva(null)) {
+            this.cerrarDialogRevertirResolucionDefinitiva();
+            return;
+        }
+        try {
+            Integer idConv = this.obtenerIdConvocatoriaActual();
+            Integer idEstado260 = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO);
+            Integer idEstado261 = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO);
+            Integer idEstado262 = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO);
+            Integer idEstado263 = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO);
+
+            CatalogosValoresDTO estado260DTO = this.catalogosValoresService.buscarId(idEstado260);
+            CatalogosValoresDTO estado261DTO = this.catalogosValoresService.buscarId(idEstado261);
+
+            List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
+                    .listaPropuestaResolucion(idConv, Arrays.asList(idEstado262, idEstado263));
+
+            for (PropuestaResolucionDTO item : expedientes) {
+                ExpedienteDTO exp = this.expedienteService.buscarIdSimple(item.getIdExpediente(), Boolean.TRUE);
+                if (exp != null && exp.getEstadoDTO() != null) {
+                    Integer estadoActual = exp.getEstadoDTO().getIdValor();
+                    if (Objects.equals(idEstado262, estadoActual) && estado260DTO != null) {
+                        exp.setEstadoDTO(estado260DTO);
+                        this.expedienteService.guardar(exp);
+                    } else if (Objects.equals(idEstado263, estadoActual) && estado261DTO != null) {
+                        exp.setEstadoDTO(estado261DTO);
+                        this.expedienteService.guardar(exp);
+                    }
+                }
+            }
+
+            this.cerrarDialogRevertirResolucionDefinitiva();
+            AtlasMessageUtils.addInfoMessage("Resolución definitiva revertida correctamente.");
+        } catch (Exception e) {
+            log.error("Error al revertir la resolución definitiva", e);
+            this.cerrarDialogRevertirResolucionDefinitiva();
+            AtlasMessageUtils.addErrorMessage("Error al revertir la resolución definitiva.");
+        }
+    }
+
+
 }

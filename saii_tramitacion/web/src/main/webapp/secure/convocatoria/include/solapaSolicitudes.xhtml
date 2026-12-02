@@ -648,60 +648,116 @@
                 </ui:define>
             </atlasp:columnaListaPaginada>
 
+<!--             Estado (expediente) del expediente solicitante (idExpedientePadre a null) -->
+<!--             <atlasp:columnaListaPaginada -->
+<!--                 label="Estado (expediente)" order="false" -->
+<!--                 filtrable="false" exportable="true"> -->
+<!--                 <ui:define name="value"> -->
+<!--                     <h:outputText -->
+<!--                         value="#{solicitudBean.mapaEstadoExpedienteSolicitudes[item.idSolicitud]}" -->
+<!--                         styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" /> -->
+<!--                 </ui:define> -->
+<!--             </atlasp:columnaListaPaginada> -->
+
+<!--             Estado Rev.Admin del expediente solicitante -->
+<!--             <atlasp:columnaListaPaginada -->
+<!--                 label="Estado Rev.Admin" order="false" -->
+<!--                 filtrable="false" exportable="true"> -->
+<!--                 <ui:define name="value"> -->
+<!--                     <h:outputText -->
+<!--                         value="#{solicitudBean.mapaEstadoRevAdminSolicitudes[item.idSolicitud]}" -->
+<!--                         styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" /> -->
+<!--                 </ui:define> -->
+<!--             </atlasp:columnaListaPaginada> -->
+
+<!--             Estado Rev.Req del expediente solicitante -->
+<!--             <atlasp:columnaListaPaginada -->
+<!--                 label="Estado Rev.Req" order="false" -->
+<!--                 filtrable="false" exportable="true"> -->
+<!--                 <ui:define name="value"> -->
+<!--                     <h:outputText -->
+<!--                         value="#{solicitudBean.mapaEstadoRevReqSolicitudes[item.idSolicitud]}" -->
+<!--                         styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" /> -->
+<!--                 </ui:define> -->
+<!--             </atlasp:columnaListaPaginada> -->
+
+<!--             Estado Rev.Eva del expediente solicitante -->
+<!--             <atlasp:columnaListaPaginada -->
+<!--                 label="Estado Rev.Eva" order="false" -->
+<!--                 filtrable="false" exportable="true"> -->
+<!--                 <ui:define name="value"> -->
+<!--                     <h:outputText -->
+<!--                         value="#{solicitudBean.mapaEstadoRevEvaSolicitudes[item.idSolicitud]}" -->
+<!--                         styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" /> -->
+<!--                 </ui:define> -->
+<!--             </atlasp:columnaListaPaginada> -->
+
+<!--             Estado Rev.Finan del expediente solicitante -->
+<!--             <atlasp:columnaListaPaginada -->
+<!--                 label="Estado Rev.Finan" order="false" -->
+<!--                 filtrable="false" exportable="true"> -->
+<!--                 <ui:define name="value"> -->
+<!--                     <h:outputText -->
+<!--                         value="#{solicitudBean.mapaEstadoRevFinanSolicitudes[item.idSolicitud]}" -->
+<!--                         styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" /> -->
+<!--                 </ui:define> -->
+<!--             </atlasp:columnaListaPaginada> -->
+            
             <!-- Estado (expediente) del expediente solicitante (idExpedientePadre a null) -->
-            <atlasp:columnaListaPaginada
-                label="Estado (expediente)" order="false"
-                filtrable="false" exportable="true">
-                <ui:define name="value">
-                    <h:outputText
-                        value="#{solicitudBean.mapaEstadoExpedienteSolicitudes[item.idSolicitud]}"
-                        styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
-                </ui:define>
-            </atlasp:columnaListaPaginada>
-
-            <!-- Estado Rev.Admin del expediente solicitante -->
-            <atlasp:columnaListaPaginada
-                label="Estado Rev.Admin" order="false"
-                filtrable="false" exportable="true">
-                <ui:define name="value">
-                    <h:outputText
-                        value="#{solicitudBean.mapaEstadoRevAdminSolicitudes[item.idSolicitud]}"
-                        styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
-                </ui:define>
-            </atlasp:columnaListaPaginada>
-
-            <!-- Estado Rev.Req del expediente solicitante -->
-            <atlasp:columnaListaPaginada
-                label="Estado Rev.Req" order="false"
-                filtrable="false" exportable="true">
-                <ui:define name="value">
-                    <h:outputText
-                        value="#{solicitudBean.mapaEstadoRevReqSolicitudes[item.idSolicitud]}"
-                        styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
-                </ui:define>
-            </atlasp:columnaListaPaginada>
-
-            <!-- Estado Rev.Eva del expediente solicitante -->
-            <atlasp:columnaListaPaginada
-                label="Estado Rev.Eva" order="false"
-                filtrable="false" exportable="true">
-                <ui:define name="value">
-                    <h:outputText
-                        value="#{solicitudBean.mapaEstadoRevEvaSolicitudes[item.idSolicitud]}"
-                        styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
-                </ui:define>
-            </atlasp:columnaListaPaginada>
-
-            <!-- Estado Rev.Finan del expediente solicitante -->
-            <atlasp:columnaListaPaginada
-                label="Estado Rev.Finan" order="false"
-                filtrable="false" exportable="true">
-                <ui:define name="value">
-                    <h:outputText
-                        value="#{solicitudBean.mapaEstadoRevFinanSolicitudes[item.idSolicitud]}"
-                        styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
-                </ui:define>
-            </atlasp:columnaListaPaginada>
+                <atlasp:columnaListaPaginada
+                    label="Estado (expediente)" field="estadoExpediente"
+                    filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText
+                            value="#{solicitudBean.mapaEstadoExpedienteSolicitudes[item.idSolicitud]}"
+                            styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+                
+                <!-- Estado Rev.Admin del expediente solicitante -->
+                <atlasp:columnaListaPaginada
+                    label="Estado Rev.Admin" field="estadoRevAdmin"
+                    filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText
+                            value="#{solicitudBean.mapaEstadoRevAdminSolicitudes[item.idSolicitud]}"
+                            styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+                
+                <!-- Estado Rev.Req del expediente solicitante -->
+                <atlasp:columnaListaPaginada
+                    label="Estado Rev.Req" field="estadoRevReq"
+                    filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText
+                            value="#{solicitudBean.mapaEstadoRevReqSolicitudes[item.idSolicitud]}"
+                            styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+                
+                <!-- Estado Rev.Eva del expediente solicitante -->
+                <atlasp:columnaListaPaginada
+                    label="Estado Rev.Eva" field="estadoRevEva"
+                    filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText
+                            value="#{solicitudBean.mapaEstadoRevEvaSolicitudes[item.idSolicitud]}"
+                            styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+                
+                <!-- Estado Rev.Finan del expediente solicitante -->
+                <atlasp:columnaListaPaginada
+                    label="Estado Rev.Finan" field="estadoRevFinan"
+                    filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText
+                            value="#{solicitudBean.mapaEstadoRevFinanSolicitudes[item.idSolicitud]}"
+                            styleClass="#{item.fcBajaFila == null ? '' : 'registroBaja'}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+            
             
             <atlasp:columnaListaPaginada
                 label="#{bundle['convocatorias.detalle.solicitudes.expedientes.evaluacion.label.nota']}"
@@ -985,34 +1041,34 @@
 
             <!-- Estado Rev.Admin -->
             <atlasp:columnaListaPaginada
-                label="Estado Rev.Admin" order="false"
+                label="Estado Rev.Admin" field="estadoRevAdmin.dsValor"
                 filtrable="false" exportable="true">
                 <ui:define name="value">
                     <h:outputText value="#{item.estadoRevAdminDTO.dsValor}" />
                 </ui:define>
             </atlasp:columnaListaPaginada>
-
+            
             <!-- Estado Rev.Req -->
             <atlasp:columnaListaPaginada
-                label="Estado Rev.Req" order="false"
+                label="Estado Rev.Req" field="estadoRevRequi.dsValor"
                 filtrable="false" exportable="true">
                 <ui:define name="value">
                     <h:outputText value="#{item.estadoRevRequiDTO.dsValor}" />
                 </ui:define>
             </atlasp:columnaListaPaginada>
-
+            
             <!-- Estado Rev.Eva -->
             <atlasp:columnaListaPaginada
-                label="Estado Rev.Eva" order="false"
+                label="Estado Rev.Eva" field="estadoRevEval.dsValor"
                 filtrable="false" exportable="true">
                 <ui:define name="value">
                     <h:outputText value="#{item.estadoRevEvalDTO.dsValor}" />
                 </ui:define>
             </atlasp:columnaListaPaginada>
-
+            
             <!-- Estado Rev.Finan -->
             <atlasp:columnaListaPaginada
-                label="Estado Rev.Finan" order="false"
+                label="Estado Rev.Finan" field="estadoRevFinan.dsValor"
                 filtrable="false" exportable="true">
                 <ui:define name="value">
                     <h:outputText value="#{item.estadoRevFinanDTO.dsValor}" />

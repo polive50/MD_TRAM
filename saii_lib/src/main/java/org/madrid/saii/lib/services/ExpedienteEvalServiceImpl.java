@@ -423,7 +423,7 @@ public class ExpedienteEvalServiceImpl
                         Constantes.Error.CODIGO_EXCEPTION_PERSONALIZADA);
             }
             
-           // localizamos el coordinador y le actualizamos el estado
+           // localizamos el coordinador
             ExpedienteEval coordinador = null;
             List<AtlasFilter> filtros = new ArrayList<>();
             filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_ITCOOREVAL,
@@ -436,17 +436,10 @@ public class ExpedienteEvalServiceImpl
             List<ExpedienteEval> lstCoordinador = this.find(filtros, null);
             if (!lstCoordinador.isEmpty()) {
                 coordinador = lstCoordinador.get(0);
-                coordinador.setEstado(
-                        new CatalogosValores(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoCoordinador.PENDIENTE_ASIGNACION_EVALUADORES)));
-                coordinador.setItNotificado(Constantes.AfirmacionNegacion.S);
-                coordinador.setCdUsuAlta(cdUsuario);
-                coordinador.setFcAltaFila(new Date());
-                this.getDao().merge(coordinador);
-                
             }
 
-            
-            
+
+
             if(coordinador != null) {
                 filtros = new ArrayList<>();
 
@@ -456,7 +449,7 @@ public class ExpedienteEvalServiceImpl
                         Operador.EQUALS));
                 filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_IDEXPEDIENTEEVAL_PADRE, coordinador.getIdExpedienteEval(),
                         Operador.EQUALS));
-                
+
                 filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
 
                 List<ExpedienteEval> listexpedienteEval = this.getDao().find(filtros, null);
@@ -468,6 +461,29 @@ public class ExpedienteEvalServiceImpl
                         expeEVAL.setFcBajaFila(new Date());
                     }
                     expedienteEvalDTO = ExpedienteEvalToDTO.INSTANCE.apply(this.update(expeEVAL));
+                }
+
+                // Solo pasamos el coordinador a "Pendiente asignación evaluador/es" cuando,
+                // tras esta baja, ya no le quede ningún evaluador asignado (ExpedienteEval
+                // con idExpedienteEvalPadre = idExpedienteEval del coordinador, sin dar de baja)
+                List<AtlasFilter> filtrosEvaluadoresRestantes = new ArrayList<>();
+                filtrosEvaluadoresRestantes.add(new AtlasFilter(Constantes.Filtro.FILTRO_IDEXPEDIENTE,
+                        idExpediente, Operador.EQUALS));
+                filtrosEvaluadoresRestantes.add(new AtlasFilter(Constantes.Filtro.FILTRO_IDEXPEDIENTEEVAL_PADRE,
+                        coordinador.getIdExpedienteEval(), Operador.EQUALS));
+                filtrosEvaluadoresRestantes.add(new AtlasFilter(Constantes.Filtro.FILTRO_ITCOOREVAL,
+                        Constantes.TipoCoorEval.EVALUADOR, Operador.EQUALS));
+                filtrosEvaluadoresRestantes.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+
+                List<ExpedienteEval> listaEvaluadoresRestantes = this.getDao().find(filtrosEvaluadoresRestantes, null);
+
+                if (listaEvaluadoresRestantes.isEmpty()) {
+                    coordinador.setEstado(
+                            new CatalogosValores(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoCoordinador.PENDIENTE_ASIGNACION_EVALUADORES)));
+                    coordinador.setItNotificado(Constantes.AfirmacionNegacion.S);
+                    coordinador.setCdUsuAlta(cdUsuario);
+                    coordinador.setFcAltaFila(new Date());
+                    this.getDao().merge(coordinador);
                 }
             }
             
@@ -1053,8 +1069,11 @@ public class ExpedienteEvalServiceImpl
                 expediente.setCdUsuModif(strIdentificador);
                 expediente.setFcModifFila(new Date());
 
-                expediente.setNmNota(this.getDao()
-                        .calcularNotaMediaExpediente(expedienteEval.getIdExpediente()));
+                // No recalcular nmNota como media: se mantiene el valor acumulado por
+                // suma (nmNota + nmNotaFinal) que ya se asigna al cerrar cada informe
+                // de evaluador/coordinador (ver ExpedienteEvalServiceRestImpl.finalizarInformeEvaluacionCoordinador).
+                //expediente.setNmNota(this.getDao()
+                //        .calcularNotaMediaExpediente(expedienteEval.getIdExpediente()));
 
                 expediente.setEstadoRevEval(
                         new CatalogosValores(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_REVISION_EVALUACION_GESTOR)));
@@ -1195,8 +1214,11 @@ public class ExpedienteEvalServiceImpl
 
                 if (Objects.nonNull(expediente)) {
 
-                    expediente.setNmNota(this.getDao()
-                            .calcularNotaMediaExpediente(expedienteEvalDTO.getIdExpediente()));
+                    // No recalcular nmNota como media: se mantiene el valor acumulado por
+                    // suma (nmNota + nmNotaFinal) que ya se asigna al cerrar cada informe
+                    // de evaluador/coordinador (ver ExpedienteEvalServiceRestImpl.finalizarInformeEvaluacionCoordinador).
+                    //expediente.setNmNota(this.getDao()
+                    //        .calcularNotaMediaExpediente(expedienteEvalDTO.getIdExpediente()));
                     expediente.setCdUsuModif(strIdentificador);
                     expediente.setFcModifFila(new Date());
 

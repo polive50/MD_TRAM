@@ -115,5 +115,24 @@ public class EnvioDocumentoPTFRServiceImpl extends BaseServiceImpl<EnvioDocument
         ordenBean.add(new AtlasSort(Constantes.Filtro.FILTRO_ID_DOCUMENTO_PTFR, false));
         return this.find(index, pageSize, filtrosEntrada, ordenBean);
     }
+    
+    @Override
+    public int countEnvioDocPtfrPorIdEnvioDocPtfrPadre(Object filtros, Integer idEnvioDocPtfrPadre)
+            throws ServiceException {
+        List<AtlasFilter> filtrosEntrada = new ArrayList<>();
+        if (filtros != null) {
+            filtrosEntrada.addAll((List<AtlasFilter>) filtros);
+        }
+
+        List<AtlasFilter> filtroPadre = new ArrayList<>();
+        filtroPadre.add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOC_PTFR_PADRE,
+                idEnvioDocPtfrPadre, Operador.EQUALS));
+        filtroPadre.add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOCUMENTO_PTFR,
+                idEnvioDocPtfrPadre, Operador.EQUALS));
+        filtrosEntrada.add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOC_PTFR_PADRE, filtroPadre,
+                Operador.OR));
+
+        return this.count(filtrosEntrada);
+    }
 
 }

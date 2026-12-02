@@ -592,7 +592,7 @@
                                     tipoBoton="btn-link"
                                     rendered="#{evaluacionBean.cargaBotonesEvaluacion}"  />
                                    <p:commandButton 
-                                        action="#{evaluacionBean.descargarZipDocumentosFicaInforme(item)}"
+                                        action="#{evaluacionBean.descargarZipDocumentosFicaInforme(item,item.informeActivo.idInforme.tipoInformeDTO.idValor)}"
                                         execute="lpCoorAsociado"
                                         render="lpCoorAsociado" ajax="false"
                                         alt="#{bundle['boton.descargar.informe']}"

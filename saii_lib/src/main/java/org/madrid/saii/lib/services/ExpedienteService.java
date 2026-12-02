@@ -11,6 +11,7 @@ import org.madrid.saii.lib.domain.Expediente;
 import org.madrid.saii.lib.dto.BloqueComponenteDTO;
 import org.madrid.saii.lib.dto.BloqueDTO;
 import org.madrid.saii.lib.dto.CatalogosValoresDTO;
+import org.madrid.saii.lib.dto.ComisionSeleccionDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaActDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaDTO;
 import org.madrid.saii.lib.dto.DatoDTO;
@@ -1190,6 +1191,44 @@ public interface ExpedienteService extends BaseService<Expediente, Integer, Expe
      * @throws ServiceException
      */
     public ExpedienteDTO actualizarEstadoBeneficiario(Integer idExpediente, Integer idEstado)
+            throws ServiceException;
+
+
+    /**
+     * VMM 18/11/26 MD-3226: graba en cada expediente el resultado (ID_ESTADO_COMITE) y el motivo
+     * (TL_MOTIVO_COMITE) de la Comision de seleccion, con su fila de historico. Todo o nada: si un
+     * expediente no existe o no es de la convocatoria no se graba ninguno.
+     *
+     * @param idConvocatoria convocatoria a la que deben pertenecer los expedientes
+     * @param resultados idExpediente, idEstadoComite y motivo de cada expediente
+     * @throws ServiceException si algun expediente no es valido
+     */
+    void guardarResultadoComision(Integer idConvocatoria, List<ComisionSeleccionDTO> resultados)
+            throws ServiceException;
+    
+    /**
+     * Este método crea el impreso deaceptacion.en el expediente
+     *
+     * @param solicitudDTO
+     * @param convocatoriaActDTO
+     * @param expedienteDTO
+     * 
+     * @return
+     * @throws ServiceException
+     */
+    void crearImpresosAceptacionExpdteProv(SolicitudDTO solicitudDTO,
+            ConvocatoriaActDTO convocatoriaActDTO, ExpedienteDTO expedienteDTO)
+            throws ServiceException;
+    
+    /***
+     * 
+     * @param solicitudDTO
+     * @param convocatoriaActDTO
+     * @param expedienteDTO
+     * @throws ServiceException
+     */
+    void crearImpresosAceptacionExpdteDef(SolicitudDTO solicitudDTO,
+            ConvocatoriaActDTO convocatoriaActDTO, ExpedienteDTO expedienteDTO)
             throws ServiceException;
 
 }

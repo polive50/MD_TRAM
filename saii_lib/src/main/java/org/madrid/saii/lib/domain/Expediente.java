@@ -55,6 +55,16 @@ public class Expediente implements Serializable {
     private CatalogosValores estadoProvisional;
 
     /**
+     * VMM 17/11/26 MD-3226: resultado de la Comisión de selección (ID_ESTADO_COMITE)
+     */
+    private CatalogosValores estadoComite;
+
+    /**
+     * VMM 17/11/26 MD-3226: motivo u observaciones de la Comisión de selección (TL_MOTIVO_COMITE)
+     */
+    private String tlMotivoComite;
+
+    /**
      * Representa el campo cdExpediente del objeto de dominio
      */
     private String cdExpediente;
@@ -300,6 +310,9 @@ public class Expediente implements Serializable {
     private Date fcFirmaAlegaciones;
     
     
+    private CatalogosValores estadoConcesion; 
+    
+    
     // ////////////////////////////////////////////////////////
     // /////////////////////////////// CONSTRUCTORES
     // ////////////////////////////////////////////////////////
@@ -465,6 +478,37 @@ public class Expediente implements Serializable {
      */
     public void setEstadoProvisional(CatalogosValores estadoProvisional) {
         this.estadoProvisional = estadoProvisional;
+    }
+
+    /**
+     * @return the estadoComite
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ID_ESTADO_COMITE", nullable = true)
+    public CatalogosValores getEstadoComite() {
+        return this.estadoComite;
+    }
+
+    /**
+     * @param estadoComite the estadoComite to set
+     */
+    public void setEstadoComite(CatalogosValores estadoComite) {
+        this.estadoComite = estadoComite;
+    }
+
+    /**
+     * @return the tlMotivoComite
+     */
+    @Column(name = "TL_MOTIVO_COMITE", nullable = true, length = 2000)
+    public String getTlMotivoComite() {
+        return this.tlMotivoComite;
+    }
+
+    /**
+     * @param tlMotivoComite the tlMotivoComite to set
+     */
+    public void setTlMotivoComite(String tlMotivoComite) {
+        this.tlMotivoComite = tlMotivoComite;
     }
 
     /**
@@ -1059,6 +1103,19 @@ public class Expediente implements Serializable {
         this.estadoRevFinan = estadoRevFinan;
     }
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ID_ESTADO_CONCESION", nullable = true)
+    public CatalogosValores getEstadoConcesion() {
+        return estadoConcesion ;
+    }
+
+    public void setEstadoConcesion(CatalogosValores estadoConcesion ) {
+        this.estadoConcesion  = estadoConcesion ;
+    }
+    
+ 
+    
+    
     @Column(name = "IT_ACEPTA_AYUDA", nullable = true)
     public String getItAceptaAyuda() {
         return itAceptaAyuda;

@@ -260,6 +260,16 @@ public enum ExpedienteToDTO implements Function<Expediente, ExpedienteDTO> {
                 }
                 dto.setEstadoProvisionalDTO(catDTO);
             }
+
+            // VMM 17/11/26 MD-3226: resultado de la Comision de seleccion (tlMotivoComite va por copyProperties)
+            if (entity.getEstadoComite() != null && entity.getEstadoComite().getIdValor() != null) {
+                CatalogosValoresDTO catComiteDTO = utilConstantes.getGlobalCatalogosValoresObjeto()
+                        .get(entity.getEstadoComite().getIdValor());
+                if (catComiteDTO == null) {
+                    catComiteDTO = CatalogosValoresToDTO.INSTANCE.apply(entity.getEstadoComite());
+                }
+                dto.setEstadoComiteDTO(catComiteDTO);
+            }
             
             dto.setImpresoDTO(new ImpresoDTO());
             dto.setImpresoJustecDTO(new ImpresoDTO());
@@ -336,6 +346,16 @@ public enum ExpedienteToDTO implements Function<Expediente, ExpedienteDTO> {
                 }
                 dto.setEstadoRevContratoDTO(catDTO);
             }
+            
+            
+            if (entity.getEstadoConcesion() != null && entity.getEstadoConcesion().getIdValor() != null) {
+                CatalogosValoresDTO catDTO = utilConstantes.getGlobalCatalogosValoresObjeto().get(entity.getEstadoConcesion().getIdValor());
+                if (catDTO == null) {
+                    catDTO = CatalogosValoresToDTO.INSTANCE.apply(entity.getEstadoConcesion());
+                }
+                dto.setEstadoConcesionDTO(catDTO);
+            }
+
             
             // === FALLBACK: ESTADO REVISIÓN EVALUACIÓN ===
             if (entity.getEstadoRevEval() != null && entity.getEstadoRevEval().getIdValor() != null) {
@@ -610,7 +630,11 @@ public enum ExpedienteToDTO implements Function<Expediente, ExpedienteDTO> {
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO).equals(dto.getEstadoDTO().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_REVISION_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())              
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_DESISTIDO).equals(dto.getEstadoDTO().getIdValor())) {
 
             dto.setBlEstadoDefinitivo(Boolean.TRUE);
@@ -627,13 +651,17 @@ public enum ExpedienteToDTO implements Function<Expediente, ExpedienteDTO> {
         
         if ( utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_ANTES_ACEPTADO).equals(dto.getEstadoDTO().getIdValor())
               || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
+              || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
               || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())
+              || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
               || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_REVISION_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())) {
             dto.setColorFondoTextResolucionDef("colorInputTextVerde");
 
         } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_DESISTIDO).equals(dto.getEstadoDTO().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDO).equals(dto.getEstadoDTO().getIdValor())
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor())    
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO).equals(dto.getEstadoDTO().getIdValor())) {
             dto.setColorFondoTextResolucionDef("colorInputTextRojo");
         }
@@ -811,7 +839,7 @@ public enum ExpedienteToDTO implements Function<Expediente, ExpedienteDTO> {
            
 
         if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROVISIONAL).equals(dto.getEstadoDTO().getIdValor())
-                || (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor()) && resolucionDefinitivaSubida.isEmpty())
+                //||  (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO).equals(dto.getEstadoDTO().getIdValor()) && resolucionDefinitivaSubida.isEmpty())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_DE_RESOLUCION).equals(dto.getEstadoDTO().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_REVISION_ALEGACIONES).equals(dto.getEstadoDTO().getIdValor())
                                      
@@ -838,6 +866,7 @@ public enum ExpedienteToDTO implements Function<Expediente, ExpedienteDTO> {
                         && !revDefOk)
                 
                 || (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_REVISION_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())) 
+                || (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_PROVISIONAL_PENDIENTE_REVISION_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())) 
                 // MD-2397, MD-2399 incluimos la condición de que se tenga pendiente de
                 // revisión de alegaciones y que la alegación no haya sido
                 // revisada, que se vea el aviso en la pestaña Resolución

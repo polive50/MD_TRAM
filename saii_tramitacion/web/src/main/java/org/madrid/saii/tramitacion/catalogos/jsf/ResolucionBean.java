@@ -1300,26 +1300,26 @@ public class ResolucionBean {
 
             ExpedienteDocDTO expeDocDTO ;
             
-            if(this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO() != null && this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor() != null &&
-                    this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL))) {
-                
-                expeDocDTO = this.expedienteService.getExpedienteDocDTO(
-                        utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL_EXCLUIDA),
-                        this.expedienteBean.getExpedienteDTO().getIdExpediente());
-                
-                
-            }else if(this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO() != null && this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor() != null &&
-                    this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL))) {
-                
-                expeDocDTO = this.expedienteService.getExpedienteDocDTO(
-                        utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL_DESISTIDA),
-                        this.expedienteBean.getExpedienteDTO().getIdExpediente());
-                  
-            } else {
+//            if(this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO() != null && this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor() != null &&
+//                    this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL))) {
+//                
+//                expeDocDTO = this.expedienteService.getExpedienteDocDTO(
+//                        utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL_EXCLUIDA),
+//                        this.expedienteBean.getExpedienteDTO().getIdExpediente());
+//                
+//                
+//            }else if(this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO() != null && this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor() != null &&
+//                    this.expedienteBean.getExpedienteDTO().getEstadoProvisionalDTO().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL))) {
+//                
+//                expeDocDTO = this.expedienteService.getExpedienteDocDTO(
+//                        utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL_DESISTIDA),
+//                        this.expedienteBean.getExpedienteDTO().getIdExpediente());
+//                  
+//            } else {
                 expeDocDTO = this.expedienteService.getExpedienteDocDTO(
                         utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_PROVISIONAL),
                         this.expedienteBean.getExpedienteDTO().getIdExpediente());
-            }
+//            }
             
           
             
@@ -1413,6 +1413,26 @@ public class ResolucionBean {
             }
         }
 
+    }
+    
+    /**
+     * Indica si el estado actual del expediente es Desistido definitivo o Excluido definitivo
+     * (sin necesidad de haber pasado previamente por un estado provisional).
+     */
+    public Boolean isExpedienteDesistidoOExcluidoDefinitivo() {
+        if (this.expedienteBean != null && this.expedienteBean.getExpedienteDTO() != null
+                && this.expedienteBean.getExpedienteDTO().getEstadoDTO() != null
+                && this.expedienteBean.getExpedienteDTO().getEstadoDTO().getIdValor() != null) {
+
+            Integer idEstadoActual = this.expedienteBean.getExpedienteDTO().getEstadoDTO().getIdValor();
+            Integer idDesistido = utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.DESISTIDO);
+            Integer idExcluido = utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoExpediente.EXCLUIDO);
+
+            return idEstadoActual.equals(idDesistido) || idEstadoActual.equals(idExcluido);
+        }
+        return Boolean.FALSE;
     }
 
     /**
@@ -2522,7 +2542,7 @@ public class ResolucionBean {
         
         ExpedienteDTO exp = this.expedienteService.buscarId(this.expedienteBean.getIdExpediente());
 
-        List<ExpedienteDocDTO> listaDocs = exp.getListExpedienteDocDTO();
+        List<ExpedienteDocDTO> listaDocs = exp.getLstExpedienteDocDTO();
 
         Integer idEstadoPendienteRevision = utilConstantes.getGlobalCatalogosValores()
                 .get(Constantes.EstadoDocumento.PENDIENTE_REVISION);
@@ -2566,7 +2586,7 @@ public class ResolucionBean {
         
         ExpedienteDTO exp = this.expedienteService.buscarId(this.expedienteBean.getIdExpediente());
 
-        List<ExpedienteDocDTO> listaDocs = exp.getListExpedienteDocDTO();
+        List<ExpedienteDocDTO> listaDocs = exp.getLstExpedienteDocDTO();
 
         Integer idEstadoPendienteRevision = utilConstantes.getGlobalCatalogosValores()
                 .get(Constantes.EstadoDocumento.PENDIENTE_REVISION);
@@ -3111,6 +3131,100 @@ public class ResolucionBean {
         }
 
     }
+ 
+    
+    public void finalizarRevisionAyudaConjunta() {
+        try {
+            
+            ExpedienteDTO exp = this.expedienteService.buscarId(this.expedienteBean.getIdExpediente());
+
+            List<ExpedienteDocDTO> listaDocs = exp.getLstExpedienteDocDTO();
+
+            Integer idEstadoPendienteRevision = utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoDocumento.PENDIENTE_REVISION);
+            Integer idTramiteAyuda = utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA);
+
+            // Comprobamos si existe AL MENOS UN documento activo del trámite en estado PENDIENTE_REVISION
+            boolean hayPendientesRevision = listaDocs != null && listaDocs.stream()
+                    .filter(f -> f.getFcBajaFila() == null)
+                    .filter(f -> f.getTramiteDTO() != null 
+                            && idTramiteAyuda.equals(f.getTramiteDTO().getIdValor()))
+                    .anyMatch(f -> f.getEstadoDTO() != null 
+                            && idEstadoPendienteRevision.equals(f.getEstadoDTO().getIdValor()));
+
+            // Si hay alguno pendiente, mostramos el aviso (sin el '!') y cortamos el flujo
+            if (hayPendientesRevision) {
+                AtlasMessageUtils.addWarnMessageFromBundle(
+                        ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_DOCUMENTOS_PENDIENTES_AYUDA);
+            }else {
+
+                Integer estadoexp;    
+                Integer estadoConcesion; 
+                Integer estadoSol = null; 
+                
+                ConvocatoriaDTO convo = this.convocatoriaDTO;
+                ExpedienteDTO expediente = this.expedienteBean.getExpedienteDTO();
+               
+                
+                if(Boolean.TRUE.equals(convo.getItAceptaProv())) {
+                    
+                    if(this.expedienteBean.getExpedienteDTO().getItAceptaAyuda().equals("S") || this.expedienteBean.getExpedienteDTO().getItAceptaAyuda().equals("A")) {
+                        estadoexp = Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO;
+                        estadoSol = Constantes.EstadoSolicitud.CONCEDIDA;
+                    }else {
+                        estadoexp = Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO;
+                    }
+                    
+                }else {
+                    
+                    estadoexp = Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO;                
+                    if(this.expedienteBean.getExpedienteDTO().getItAceptaAyuda().equals("S") || this.expedienteBean.getExpedienteDTO().getItAceptaAyuda().equals("A")) {                   
+                        estadoConcesion = Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO;
+                        estadoSol = Constantes.EstadoSolicitud.CONCEDIDA;
+                    }else{
+                        estadoConcesion = Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO;
+                    }
+
+                    expediente.setEstadoConcesionDTO( new CatalogosValoresDTO(utilConstantes.getGlobalCatalogosValores().get(estadoConcesion)));
+                    this.expedienteService.update(ExpedienteToEntity.INSTANCE.apply(expediente));
+                }
+                
+          
+                ExpedienteDTO expedienteDTO = this.expedienteService.cambiarEstado(expediente.getIdExpediente(),utilConstantes.getGlobalCatalogosValores().get(estadoexp), null);
+                ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService.buscarId(expedienteDTO.getConvocatoriaActDTO().getIdActor());           
+                SolicitudDTO solicitudDTO = this.solicitudService.buscarPorExpediente(this.expedienteBean.getIdExpediente());
+               
+                
+                if(estadoSol != null) {
+                   this.solicitudService.cambiarEstado(solicitudDTO.getIdSolicitud(),utilConstantes.getGlobalCatalogosValores().get(estadoSol));
+                }
+                                         
+                Convocatoria convocatoria = ConvocatoriaToEntity.INSTANCE.apply(solicitudDTO.getConvocatoriaDTO());
+                         
+                if (convocatoriaActDTO != null && estadoexp.equals( Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO)) {   
+                    this.expedienteService.crearOtrosImpresosExpdte(solicitudDTO, convocatoriaActDTO, expedienteDTO, convocatoria);
+                }
+                
+                this.recuperarValoresVariablesExpediente(expedienteDTO);
+
+                PrimeFaces.current().ajax().update(this.formularioResolucion);
+                PrimeFaces.current().ajax().update(this.panelEstadoResolucion);
+                PrimeFaces.current().ajax().update(this.campoEstadoExpediente);
+                PrimeFaces.current().ajax().update(this.solapaResolucion);
+
+                AtlasMessageUtils
+                        .addInfoMessageFromBundle(ConstantesWeb.Mensajes.CONCEDIDO_DEFINITVO_AYUDA_OK);
+            }
+           
+
+        } catch (ServiceException e) {
+            AtlasMessageUtils
+                    .addWarnMessageFromBundle(ConstantesWeb.Mensajes.CONCEDIDO_DEFINITVO_AYUDA_KO);
+        }
+
+    }
+    
     
     public void finalizarRevisionAyuda() {
         try {          
@@ -3333,7 +3447,8 @@ public class ResolucionBean {
                 && Boolean.FALSE.equals(esModoConsulta)
                 && Boolean.FALSE.equals(existeEstadoDefinitivo)
                 && Boolean.TRUE.equals(existeExpedienteDocPropuestaResolucionDefinitiva)
-                && Boolean.FALSE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
+                && Boolean.FALSE.equals(this.infoUsuarioBean.getRolGestorExterno())
+                && Boolean.TRUE.equals(this.existeNotifCiuDesistimiento)) {
             habilitar = Boolean.TRUE;
         }
 
@@ -3389,7 +3504,8 @@ public class ResolucionBean {
                 utilConstantes.getGlobalCatalogosValores()
                         .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA),
                 this.expedienteBean.getExpedienteDTO().getIdExpediente());
-        if (expeDocDTO != null && expeDocDTO.getCdFica() != null) {
+        if (expeDocDTO != null && expeDocDTO.getCdFica() != null
+                && Boolean.TRUE.equals(this.existeNotifCiuDesistimiento)) {
             habilitar = Boolean.TRUE;
         }
         if (Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) { 
@@ -3406,8 +3522,10 @@ public class ResolucionBean {
 
         try {
            
-            ExpedienteDTO expedienteDTO = this.expedienteService.buscarIdExpediente( this.expedienteBean.getIdExpediente());            
-            expedienteDTO.setEstadoDTO(new CatalogosValoresDTO(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO)));
+            ExpedienteDTO expedienteDTO = this.expedienteService.buscarIdExpediente(this.expedienteBean.getIdExpediente());
+            Integer idEstadoDesistido = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO);
+            CatalogosValoresDTO estadoCompleto = this.catalogosValoresService.buscarId(idEstadoDesistido);
+            expedienteDTO.setEstadoDTO(estadoCompleto);
             
             this.expedienteService.getDao().merge(ExpedienteToEntity.INSTANCE.apply(expedienteDTO));           
             this.expedienteHistDAO.crearHistorico(ExpedienteToEntity.INSTANCE.apply(expedienteDTO), null);
@@ -3419,14 +3537,15 @@ public class ResolucionBean {
             PrimeFaces.current().ajax().update(this.solapaResolucion);
 
             AtlasMessageUtils
-                    .addInfoMessageFromBundle(ConstantesWeb.Mensajes.DENEGADO_DEFINITIVO_OK);
+                    .addInfoMessageFromBundle(ConstantesWeb.Mensajes.DESISTIDO_DEFINITIVO_OK);
 
         } catch (ServiceException e) {
             AtlasMessageUtils
-                    .addInfoMessageFromBundle(ConstantesWeb.Mensajes.DENEGADO_DEFINITIVO_KO);
+                    .addInfoMessageFromBundle(ConstantesWeb.Mensajes.DESISTIDO_DEFINITIVO_KO);
         }
 
     }
+
      
     public void cerrarDesistimientoExpresoDialog() {
         this.archivoDesistimientoExpreso = null;
@@ -3598,7 +3717,8 @@ public class ResolucionBean {
                 || Boolean.TRUE.equals(tieneEstadosDoc)
         || tramiteDocDefinitivoEnCola.getidDocumentoPTFR() != null
                 || Boolean.FALSE.equals(tieneEstadoExpediente)
-                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())) {
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())
+                || Boolean.FALSE.equals(this.existeNotifCiuDesistimiento)) {
             habilitar = Boolean.FALSE;
         }
 

@@ -403,7 +403,161 @@ public class SolicitudBean extends CatalogoBean<Solicitud, Integer> {
     
 
     
-    // Mueve aquí el cuerpo del método completo que optimizamos previamente
+//    // Mueve aquí el cuerpo del método completo que optimizamos previamente
+//    private AtlasListAndCount<SolicitudDTO> ejecutarLogicaObtenerSolicitudes(final int index, final int pageSize, Object orderBean, Object filtros) {
+//        AtlasListAndCount<SolicitudDTO> listado = new AtlasListAndCount<SolicitudDTO>();
+//        try {
+//            if (this.idConvocatoria != null) {
+//                // 1. Inicialización y construcción de filtros base
+//                List<AtlasFilter> filtrosEntrada = filtros != null ? (List<AtlasFilter>) filtros : new ArrayList<>();
+//
+//                filtrosEntrada.add(new AtlasFilter(Constantes.Filtro.FILTRO_CONVOCATORIA_IDCONVOCATORIA, this.idConvocatoria, Operador.EQUALS));
+//                filtrosEntrada.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+//
+//                List<Integer> lstEstados = new ArrayList<>();
+//                lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.PRESENTADA));
+//                lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.DESISTIDA));
+//                lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.EXCLUIDA));
+//                lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.RENUNCIADA));
+//                lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.DENEGADA));
+//                lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.CONCEDIDA));
+//                lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.CONCEDIDA_DESISTIDA));
+//                
+//                if (Boolean.TRUE.equals(this.mostrarIniciadas)) {
+//                    lstEstados.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoSolicitud.INICIADA));
+//                    this.convocatoriasBean.setModoConsulta(Boolean.TRUE);
+//                }
+//
+//                filtrosEntrada.add(new AtlasFilter(Constantes.Filtro.FILTRO_ESTADO_IDVALOR, lstEstados, Operador.IN));
+//
+//                // 2. Ejecutar el COUNT inmediatamente con los filtros limpios
+//                listado.setTotal(this.solicitudService.count(filtrosEntrada));
+//
+//                // 3. Configuración del orden dinámico
+//                List<AtlasSort> orden = new ArrayList<>();
+//                if (Objects.isNull(orderBean)) {
+//                    orden.add(new AtlasSort(Constantes.Filtro.FILTRO_FCALTA, Boolean.FALSE));
+//                } else {
+//                    orden = (List<AtlasSort>) orderBean;
+//                }
+//                
+//                // La nota ya se carga en el mapa del listado. Se aplica el mismo
+//                // patron de ordenacion y paginacion que en la solapa de expedientes.
+//                AtlasSort ordenNota = orden.stream()
+//                        .filter(o -> "nmNota".equals(o.getProperty()))
+//                        .findFirst().orElse(null);
+//                if (ordenNota != null) {
+//                    orden = Collections.singletonList(new AtlasSort(Constantes.Filtro.FILTRO_FCALTA, false));
+//                }
+//
+//                // 4. Recuperación paginada de registros (E hidratación batch de alertas interna)
+//                List<SolicitudDTO> listadoSolicitudes = this.solicitudService
+//                        .buscarSolicitudesTramitacion(ordenNota == null ? index : 0,
+//                                ordenNota == null ? pageSize : -1, filtrosEntrada, orden,
+//                                this.idConvocatoria, this.mostrarIniciadas, this.nmDiasSubsanacion);
+//                
+//                // 5. Tratamiento batch en memoria para la fecha de presentación
+//                if (!listadoSolicitudes.isEmpty()) {
+//                    List<Integer> idsExpedienteLote = new ArrayList<>();
+//                    for (SolicitudDTO sol : listadoSolicitudes) {
+//                        if (sol.getCdExpedienteSol() != null && !sol.getCdExpedienteSol().isEmpty()) {
+//                            Integer idExpediente = Utils.getIdExpedienteDeAcronimo(sol.getCdExpedienteSol());
+//                            if (idExpediente > 0) {
+//                                idsExpedienteLote.add(idExpediente);
+//                            }
+//                        }
+//                    }
+//
+//                    if (!idsExpedienteLote.isEmpty()) {
+//
+//                        Map<Integer, Date> mapaFechas = this.expedienteService.obtenerFcPresentacionPorLote(idsExpedienteLote);
+//
+//                        long tbucleFechas = System.currentTimeMillis();
+//                        for (SolicitudDTO sol : listadoSolicitudes) {
+//                            Date fcPresentacion = mapaFechas.get(sol.getIdSolicitud());
+//                            if (fcPresentacion != null) {
+//                                sol.setFcPresentacion(fcPresentacion);
+//                            }
+//                        }
+//                    }
+//
+//                    // 6. Tratamiento batch en memoria de los estados del expediente SOLICITANTE
+//                    // (idExpedientePadre a null) de cada solicitud, para las columnas de estado
+//                    List<Integer> idsSolicitudLote = listadoSolicitudes.stream()
+//                            .map(SolicitudDTO::getIdSolicitud)
+//                            .collect(Collectors.toList());
+//
+//                    this.mapaEstadoExpedienteSolicitudes.clear();
+//                    this.mapaEstadoRevAdminSolicitudes.clear();
+//                    this.mapaEstadoRevReqSolicitudes.clear();
+//                    this.mapaEstadoRevEvaSolicitudes.clear();
+//                    this.mapaEstadoRevFinanSolicitudes.clear();
+//                    this.mapaNotaExpedienteSolicitudes.clear();
+//
+//                    if (!idsSolicitudLote.isEmpty()) {
+//                        Map<Integer, Object[]> mapaEstados = this.expedienteService
+//                                .obtenerEstadosExpedienteSolicitantePorLote(idsSolicitudLote);
+//
+//                        for (Map.Entry<Integer, Object[]> entry : mapaEstados.entrySet()) {
+//                            Integer idSolicitud = entry.getKey();
+//                            Object[] estados = entry.getValue();
+//                            this.mapaEstadoExpedienteSolicitudes.put(idSolicitud, (String) estados[0]);
+//                            this.mapaEstadoRevAdminSolicitudes.put(idSolicitud, (String) estados[1]);
+//                            this.mapaEstadoRevReqSolicitudes.put(idSolicitud, (String) estados[2]);
+//                            this.mapaEstadoRevEvaSolicitudes.put(idSolicitud, (String) estados[3]);
+//                            this.mapaEstadoRevFinanSolicitudes.put(idSolicitud, (String) estados[4]);
+//                            this.mapaNotaExpedienteSolicitudes.put(idSolicitud, (Integer) estados[5]);
+//                        }
+//                    }
+//
+//                    // VMM 30/09/26 MD-3096: mismo enfoque en lote para la columna de Acronimo Entidad - una
+//                    // unica consulta con IN sobre los idInteresado de esta pagina, en vez de una
+//                    // consulta por fila (EntidadService.buscarEntidadInteresado ya asume "primera
+//                    // Entidad encontrada" si un interesado tuviera mas de una, igual que aqui).
+//                    this.mapaAcronimoEntidadSolicitudes.clear();
+//                    List<Integer> idsInteresadoLote = listadoSolicitudes.stream()
+//                            .filter(sol -> sol.getInteresadoDTO() != null && sol.getInteresadoDTO().getIdInteresado() != null)
+//                            .map(sol -> sol.getInteresadoDTO().getIdInteresado())
+//                            .distinct()
+//                            .collect(Collectors.toList());
+//
+//                    if (!idsInteresadoLote.isEmpty() && this.isConvocatoriaResolucionConjunta()) {
+//                        List<AtlasFilter> filtrosEntidadLote = new ArrayList<>();
+//                        filtrosEntidadLote.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+//                        filtrosEntidadLote.add(new AtlasFilter(Constantes.Filtro.FILTRO_INTERESADO_IDINTERESADO,
+//                                idsInteresadoLote, Operador.IN));
+//                        for (EntidadDTO entidad : this.entidadService.buscar(0, -1, filtrosEntidadLote, null)) {
+//                            if (entidad.getInteresadoDTO() != null && entidad.getInteresadoDTO().getIdInteresado() != null) {
+//                                this.mapaAcronimoEntidadSolicitudes.putIfAbsent(
+//                                        entidad.getInteresadoDTO().getIdInteresado(), entidad.getDsAbrev());
+//                            }
+//                        }
+//                    }
+//                }
+//                
+//                if (ordenNota != null) {
+//                    Comparator<SolicitudDTO> comparador = Comparator.comparing(
+//                            sol -> this.mapaNotaExpedienteSolicitudes.get(sol.getIdSolicitud()),
+//                            Comparator.nullsLast(Comparator.naturalOrder()));
+//                    listadoSolicitudes.sort(Comparator.comparing(
+//                            (SolicitudDTO sol) -> this.mapaNotaExpedienteSolicitudes.get(sol.getIdSolicitud()) == null)
+//                            .thenComparing(ordenNota.isAscendente() ? comparador : comparador.reversed()));
+//                    int desde = Math.min(index, listadoSolicitudes.size());
+//                    int hasta = pageSize > 0 ? Math.min(desde + pageSize, listadoSolicitudes.size())
+//                            : listadoSolicitudes.size();
+//                    listadoSolicitudes = new ArrayList<>(listadoSolicitudes.subList(desde, hasta));
+//                }
+//                
+//
+//                listado.setResultados(listadoSolicitudes);
+//            }
+//        } catch (ServiceException exc) {
+//            log.error(ConstantesWeb.Err.ERROR_LISTADO);
+//            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_LISTADO);
+//        }
+//        return listado;
+//    }
+    
     private AtlasListAndCount<SolicitudDTO> ejecutarLogicaObtenerSolicitudes(final int index, final int pageSize, Object orderBean, Object filtros) {
         AtlasListAndCount<SolicitudDTO> listado = new AtlasListAndCount<SolicitudDTO>();
         try {
@@ -441,19 +595,22 @@ public class SolicitudBean extends CatalogoBean<Solicitud, Integer> {
                     orden = (List<AtlasSort>) orderBean;
                 }
                 
-                // La nota ya se carga en el mapa del listado. Se aplica el mismo
-                // patron de ordenacion y paginacion que en la solapa de expedientes.
-                AtlasSort ordenNota = orden.stream()
-                        .filter(o -> "nmNota".equals(o.getProperty()))
+                // Campos que se cargan en los mapas del listado y se ordenan en memoria
+                List<String> camposOrdenMemoria = java.util.Arrays.asList(
+                        "nmNota", "estadoExpediente", "estadoRevAdmin", "estadoRevReq", "estadoRevEva", "estadoRevFinan");
+
+                AtlasSort ordenMemoria = orden.stream()
+                        .filter(o -> camposOrdenMemoria.contains(o.getProperty()))
                         .findFirst().orElse(null);
-                if (ordenNota != null) {
+
+                if (ordenMemoria != null) {
                     orden = Collections.singletonList(new AtlasSort(Constantes.Filtro.FILTRO_FCALTA, false));
                 }
 
                 // 4. Recuperación paginada de registros (E hidratación batch de alertas interna)
                 List<SolicitudDTO> listadoSolicitudes = this.solicitudService
-                        .buscarSolicitudesTramitacion(ordenNota == null ? index : 0,
-                                ordenNota == null ? pageSize : -1, filtrosEntrada, orden,
+                        .buscarSolicitudesTramitacion(ordenMemoria == null ? index : 0,
+                                ordenMemoria == null ? pageSize : -1, filtrosEntrada, orden,
                                 this.idConvocatoria, this.mostrarIniciadas, this.nmDiasSubsanacion);
                 
                 // 5. Tratamiento batch en memoria para la fecha de presentación
@@ -469,10 +626,8 @@ public class SolicitudBean extends CatalogoBean<Solicitud, Integer> {
                     }
 
                     if (!idsExpedienteLote.isEmpty()) {
-
                         Map<Integer, Date> mapaFechas = this.expedienteService.obtenerFcPresentacionPorLote(idsExpedienteLote);
 
-                        long tbucleFechas = System.currentTimeMillis();
                         for (SolicitudDTO sol : listadoSolicitudes) {
                             Date fcPresentacion = mapaFechas.get(sol.getIdSolicitud());
                             if (fcPresentacion != null) {
@@ -510,10 +665,7 @@ public class SolicitudBean extends CatalogoBean<Solicitud, Integer> {
                         }
                     }
 
-                    // VMM 30/09/26 MD-3096: mismo enfoque en lote para la columna de Acronimo Entidad - una
-                    // unica consulta con IN sobre los idInteresado de esta pagina, en vez de una
-                    // consulta por fila (EntidadService.buscarEntidadInteresado ya asume "primera
-                    // Entidad encontrada" si un interesado tuviera mas de una, igual que aqui).
+                    // VMM 30/09/26 MD-3096: mismo enfoque en lote para la columna de Acronimo Entidad
                     this.mapaAcronimoEntidadSolicitudes.clear();
                     List<Integer> idsInteresadoLote = listadoSolicitudes.stream()
                             .filter(sol -> sol.getInteresadoDTO() != null && sol.getInteresadoDTO().getIdInteresado() != null)
@@ -535,19 +687,30 @@ public class SolicitudBean extends CatalogoBean<Solicitud, Integer> {
                     }
                 }
                 
-                if (ordenNota != null) {
-                    Comparator<SolicitudDTO> comparador = Comparator.comparing(
-                            sol -> this.mapaNotaExpedienteSolicitudes.get(sol.getIdSolicitud()),
-                            Comparator.nullsLast(Comparator.naturalOrder()));
-                    listadoSolicitudes.sort(Comparator.comparing(
-                            (SolicitudDTO sol) -> this.mapaNotaExpedienteSolicitudes.get(sol.getIdSolicitud()) == null)
-                            .thenComparing(ordenNota.isAscendente() ? comparador : comparador.reversed()));
+                if (ordenMemoria != null) {
+                    String propiedad = ordenMemoria.getProperty();
+                    if ("nmNota".equals(propiedad)) {
+                        Comparator<SolicitudDTO> comparador = Comparator.comparing(
+                                sol -> this.mapaNotaExpedienteSolicitudes.get(sol.getIdSolicitud()),
+                                Comparator.nullsLast(Comparator.naturalOrder()));
+                        listadoSolicitudes.sort(Comparator.comparing(
+                                (SolicitudDTO sol) -> this.mapaNotaExpedienteSolicitudes.get(sol.getIdSolicitud()) == null)
+                                .thenComparing(ordenMemoria.isAscendente() ? comparador : comparador.reversed()));
+                    } else {
+                        Map<Integer, String> mapaEstado = obtenerMapaEstadoPorPropiedad(propiedad);
+                        Comparator<SolicitudDTO> comparador = Comparator.comparing(
+                                sol -> mapaEstado.get(sol.getIdSolicitud()),
+                                Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                        listadoSolicitudes.sort(Comparator.comparing(
+                                (SolicitudDTO sol) -> mapaEstado.get(sol.getIdSolicitud()) == null)
+                                .thenComparing(ordenMemoria.isAscendente() ? comparador : comparador.reversed()));
+                    }
+
                     int desde = Math.min(index, listadoSolicitudes.size());
                     int hasta = pageSize > 0 ? Math.min(desde + pageSize, listadoSolicitudes.size())
                             : listadoSolicitudes.size();
                     listadoSolicitudes = new ArrayList<>(listadoSolicitudes.subList(desde, hasta));
                 }
-                
 
                 listado.setResultados(listadoSolicitudes);
             }
@@ -556,6 +719,23 @@ public class SolicitudBean extends CatalogoBean<Solicitud, Integer> {
             AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_LISTADO);
         }
         return listado;
+    }
+
+    private Map<Integer, String> obtenerMapaEstadoPorPropiedad(String propiedad) {
+        switch (propiedad) {
+            case "estadoExpediente":
+                return this.mapaEstadoExpedienteSolicitudes;
+            case "estadoRevAdmin":
+                return this.mapaEstadoRevAdminSolicitudes;
+            case "estadoRevReq":
+                return this.mapaEstadoRevReqSolicitudes;
+            case "estadoRevEva":
+                return this.mapaEstadoRevEvaSolicitudes;
+            case "estadoRevFinan":
+                return this.mapaEstadoRevFinanSolicitudes;
+            default:
+                return Collections.emptyMap();
+        }
     }
     
     

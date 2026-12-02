@@ -428,6 +428,9 @@ public class InteresadoServiceImpl extends BaseServiceImpl<Interesado, Integer, 
         filter.add(new AtlasFilter(Constantes.Filtro.FILTRO_ITCOOREVAL,
                 Constantes.AfirmacionNegacion.S, Operador.EQUALS));
         filter.add(new AtlasFilter(Constantes.Filtro.FILTRO_CDNUMIDEN, cdNumIden, Operador.EQUALS));
+        // VMM 17/11/26 MD-3255: no contar las filas de baja; si a una persona se le da de baja y de alta otra vez
+        // como coordinador/evaluador salian 2 filas y no le dejaba entrar en saii_evaluacion
+        filter.add(new AtlasFilter("fcBajaFila", Operador.NULL));
 
         List<InteresadoDTO> listDTO = this.buscar(0, -1, filter, null);
 

@@ -2676,15 +2676,15 @@ public class ConvocatoriaServiceImpl extends BaseServiceImpl<Convocatoria, Integ
         // VMM 28/10/26 MD-3159: Constantes.Tramite.* y Constantes.EstadoExpediente.* son NM_CONSTANTE, no el
         // idValor real: se comparaba y se asignaba con el codigo, asi que el if nunca entraba (y si
         // entraba, asignaba un id de estado equivocado). Se resuelve el id real del catalogo.
-        if (expedienteDoc.getTramite().getIdValor().equals(utilConstantes.getGlobalCatalogosValores()
-                .get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA))) {
+        if (expedienteDoc.getTramite().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA)) 
+                || expedienteDoc.getTramite().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION))) {
             exp.setEstadoRevAdmin(new CatalogosValores(utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.EstadoExpediente.PENDIENTE_REVISION_SUBSANACION)));
             this.expedienteDAO.merge(exp);
         } else if (expedienteDoc.getTramite().getIdValor().equals(utilConstantes.getGlobalCatalogosValores()
                 .get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO))) {
             exp.setEstadoRevRequi(new CatalogosValores(utilConstantes.getGlobalCatalogosValores()
-                    .get(Constantes.EstadoExpediente.PENDIENTE_REVISION_SUBSANACION)));
+                    .get(Constantes.EstadoExpediente.PENDIENTE_REVISION_SUBSANACION_REQUISITOS)));
             this.expedienteDAO.merge(exp);
         }
     }
@@ -3628,7 +3628,9 @@ public class ConvocatoriaServiceImpl extends BaseServiceImpl<Convocatoria, Integ
                 "where dp.idDocumentoPtfr = doc.idDocumentoPtfr " +     // Condición de unión en el WHERE
                 "and sol.convocatoria.idConvocatoria in (:idsConvocatoria) " +
                 "and sol.fcBajaFila is null and exp.fcBajaFila is null and doc.fcBajaFila is null " +
-                "and exp.estadoRevAdmin.idValor = :estadoFiltroAlerta " + 
+                // VMM 25/11/26 MD-3279: tras vencer el plazo el batch pasa la revision a "Pendiente revision subsanacion",
+                // asi que tambien se cuenta el documento en estado "Plazo de subsanacion vencido" (118)
+                "and (exp.estadoRevAdmin.idValor = :estadoFiltroAlerta or doc.estado.nmConstante = " + Constantes.EstadoDocumento.PLAZO_SUBSANACION_VENCIDO + ") " +
                 "and (sol.estado.idValor = :estadoSolIniciada or exp.estado.idValor not in (:estadosExtra)) " +
                 "and dp.fcFinPlazoSubsanacion is not null " +
                 "and dp.fcFinPlazoSubsanacion < current_date() " +
@@ -3647,7 +3649,9 @@ public class ConvocatoriaServiceImpl extends BaseServiceImpl<Convocatoria, Integ
              "inner join exp.lstExpedienteReq er " +
              "where sol.convocatoria.idConvocatoria in (:idsConvocatoria) " +
              "and sol.fcBajaFila is null and exp.fcBajaFila is null " +
-             "and exp.estadoRevRequi.idValor = :estadoFiltroAlerta " + 
+             // VMM 25/11/26 MD-3279: tras vencer el plazo el batch pasa la revision a "Pendiente revision subsanacion",
+             // asi que tambien se cuenta el documento en estado "Plazo de subsanacion vencido" (118)
+             "and (exp.estadoRevRequi.idValor = :estadoFiltroAlerta or exists (select dv.idExpedienteDoc from ExpedienteDoc dv where dv.idExpedienteDoc = er.idExpedienteDoc and dv.fcBajaFila is null and dv.estado.nmConstante = " + Constantes.EstadoDocumento.PLAZO_SUBSANACION_VENCIDO + ")) " +
              "and (sol.estado.idValor = :estadoSolIniciada or exp.estado.idValor not in (:estadosExtra)) " +
              "and er.documentoPtfr.fcFinPlazoSubsanacion is not null " +
              "and er.documentoPtfr.fcFinPlazoSubsanacion < current_date() " +

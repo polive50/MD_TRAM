@@ -494,9 +494,11 @@
                             </ui:fragment>
                             
                             <!-- Ver observaciones -->
+                            <!-- VMM 16/11/26: process="@this" - solo abre la modal, no hace falta procesar todo el formulario -->
                             <atlasp:button
                                 action="#{documentoBean.mostrarDocumentoObservaciones(item)}"
                                 ajax="true"
+                                process="@this"
                                 alt="#{bundle['boton.observaciones']}"
                                 title="#{bundle['boton.observaciones']}"
                                 icon="fas fa-file-alt"
@@ -507,25 +509,29 @@
                                 
                             <!-- Ver observacion interna del gestor -->
                             <!-- VMM 21/10/26 MD-3164: la burbuja se pinta en verde (icono-verde) cuando hay observaciones del gestor. -->
+                            <!-- VMM 16/11/26: process="@this" y se refresca solo el panel de la modal (antes procesaba todo el
+                                 formulario y el bean repintaba todas las solapas de revision, por eso tardaba tanto en abrir) -->
                             <atlasp:button
                                 action="#{documentoBean.mostrarObservacionInternaGestor(item)}"
                                 ajax="true"
+                                process="@this"
                                 alt="#{bundle['convocatorias.tab.documentos.label.obs.internas.gestor']}"
                                 title="#{bundle['convocatorias.tab.documentos.label.obs.internas.gestor']}"
                                 icon="fas fa-comment-dots"
                                 tipoBoton="btn-link"
-                                render="panelObservaciones"
+                                render="panelObservacionesInternasGestor"
                                 rendered="#{empty item.tlObservacionesGestor}"
                                 onclick="atlas.ui.Loading.showLoad('appLoading')"/>
                             <atlasp:button
                                 action="#{documentoBean.mostrarObservacionInternaGestor(item)}"
                                 ajax="true"
+                                process="@this"
                                 alt="#{bundle['convocatorias.tab.documentos.label.obs.internas.gestor']}"
                                 title="#{bundle['convocatorias.tab.documentos.label.obs.internas.gestor']}"
                                 icon="fas fa-comment-dots"
                                 tipoBoton="btn-link"
                                 styleClass="icono-verde"
-                                render="panelObservaciones"
+                                render="panelObservacionesInternasGestor"
                                 rendered="#{not empty item.tlObservacionesGestor}"
                                 onclick="atlas.ui.Loading.showLoad('appLoading')"/>
                                 
@@ -1046,19 +1052,14 @@
                     value="#{bundle['convocatorias.detalle.solicitudes.expedientes.documentos.label.fecha.entrada']}" />
                  <p:column>
                     <div class="ui-g-12 ui-md-4 ui-lg-3">
-                        <p:calendar
-                            id="fechaRegistro"
+                        <!-- VMM 16/11/26: se usa atlasp:calendario (como en Comunicaciones del ciudadano): trae el icono del calendario
+                             al lado de un campo de tamaño reducido. El style sube el z-index del desplegable para que no quede detras de la modal -->
+                        <!-- VMM 30/11/26 Sonar SJ131: el z-index del desplegable (.ui-datepicker) esta en css/saii_tramitacion.css -->
+                        <atlasp:calendario id="fechaRegistro"
                             disabled="#{convocatoriasBean.modoConsulta}"
                             value="#{documentoBean.formularioDocExternoDTO.fcRegistro}"
-                            pattern="dd/MM/yyyy HH:mm"
-                            mask="99/99/9999 99:99"
-                            navigator="true"
-                            yearRange="c-25:c+45" locale="es_ES"
-                            styleClass="atlas-cal"
-                            >
-                            <f:convertDateTime
-                                pattern="dd/MM/yyyy HH:mm" />
-                        </p:calendar>
+                            datePattern="dd/MM/yyyy HH:mm" enableManualInput="true" mask="99/99/9999 99:99"
+                            yearRange="c-25:c+45" />
                     </div>
                  
                 </p:column>
@@ -1565,7 +1566,7 @@
                                                     title="#{bundle['convocatorias.tab.documentos.label.obs.internas.gestor']}"
                                                     icon="fas fa-comment-dots"
                                                     tipoBoton="btn-link"
-                                                    render="panelObservaciones"
+                                                    render="panelObservacionesInternasGestor"
                                                     rendered="#{empty item.tlObservacionesGestor}"
                                                     onclick="atlas.ui.Loading.showLoad('appLoading')"/>
                                 <atlasp:button
@@ -1577,7 +1578,7 @@
                                                     icon="fas fa-comment-dots"
                                                     tipoBoton="btn-link"
                                                     styleClass="icono-verde"
-                                                    render="panelObservaciones"
+                                                    render="panelObservacionesInternasGestor"
                                                     rendered="#{not empty item.tlObservacionesGestor}"
                                                     onclick="atlas.ui.Loading.showLoad('appLoading')"/>
                                                     
@@ -1608,10 +1609,11 @@
         </p:outputPanel>
     </p:dialog>
 
+    <!-- VMM 16/11/26: X de cerrar en la esquina superior derecha (closable) y cierre con Esc -->
     <p:dialog id="dialogHistoricoDocumentosObservaciones"
         widgetVar="dialogHistoricoDocumentosObservaciones"
         header="#{bundle['documentos.historico.observaciones']}"
-        closable="false" dynamic="true" modal="true" width="70%"
+        closable="true" closeOnEscape="true" dynamic="true" modal="true" width="70%"
         onShow="atlas.ui.Loading.hideLoad('appLoading')">
         <p:outputPanel id="panelObservaciones">
             <atlasp:facesMessages id="fmHistoricoDocumentoObservaciones"
@@ -1655,18 +1657,14 @@
 <!--                                 onclick="atlas.ui.Loading.showLoad('appLoading')" -->
 <!--                                 oncomplete="atlas.ui.Loading.hideLoad('appLoading')" -->
 <!--                                 rendered="#{not expedienteBean.expedienteDTO.modoConsulta and not empty documentoBean.idDocumentoObservaciones}" /> -->
-                            <!-- VMM 30/09/26: ajax="true" process="@this" - accion de solo lectura, no hace falta procesar el formulario completo. -->
-                            <atlasp:button
-                                action="#{documentoBean.cerrarObservaciones}"
-                                ajax="true"
-                                process="@this"
+                            <!-- VMM 16/11/26: el cierre es solo en el navegador (antes iba al servidor y, si antes se habia
+                                 abierto un historico, lo volvia a consultar y abrir, por eso tardaba tanto en cerrar) -->
+                            <p:commandButton type="button"
                                 value="#{bundle['boton.cerrar']}"
-                                alt="#{bundle['boton.cerrar']}"
                                 title="#{bundle['boton.cerrar']}"
                                 icon="fas fa-times"
-                                tipoBoton="btn-secondary"
-                                onclick="atlas.ui.Loading.showLoad('appLoading')"
-                                oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                                styleClass="ui-button ui-widget ui-state-default ui-corner-all ui-button-text-icon-left atlas-btn btn-secondary"
+                                onclick="PF('dialogHistoricoDocumentosObservaciones').hide();" />
                         </div>
                     </div>
                 </div>
@@ -1675,10 +1673,11 @@
     </p:dialog>
     
     <!-- Observaciones internas del gestor -->
+    <!-- VMM 16/11/26: X de cerrar en la esquina superior derecha (closable) y cierre con Esc -->
     <p:dialog id="dialogObservacionesInternasGestor"
         widgetVar="dialogObservacionesInternasGestor"
         header="#{bundle['convocatorias.tab.documentos.label.obs.internas.gestor']}"
-        closable="false" dynamic="true" modal="true" width="70%"
+        closable="true" closeOnEscape="true" dynamic="true" modal="true" width="70%"
         onShow="atlas.ui.Loading.hideLoad('appLoading')">
         <p:outputPanel id="panelObservacionesInternasGestor">
             <atlasp:facesMessages id="fmObservacionesInternasGestor"
@@ -1692,8 +1691,10 @@
                                 styleClass="text-bold" />
                         </div>
                          <div class="ui-g-12 ui-md-12 ui-lg-12 mtb-auto">
+                            <!-- VMM 23/11/26 MD-3284: el auditor solo consulta las observaciones internas (no edita ni guarda) -->
+                            <!-- VMM 24/11/26 MD-3284: tampoco el gestor externo cientifico tecnico (perfilSoloConsultaDocumentos) -->
                             <p:inputTextarea maxlength="2000" rows="2"
-                                readonly="#{expedienteBean.expedienteDTO.modoConsulta or empty documentoBean.idDocumentoObservaciones}"
+                                readonly="#{expedienteBean.expedienteDTO.modoConsulta or empty documentoBean.idDocumentoObservaciones or documentoBean.perfilSoloConsultaDocumentos}"
                                 style="width: 99%;"
                                 value="#{documentoBean.tlObservacionesGestor}" />
                         </div>
@@ -1706,22 +1707,19 @@
                                 title="#{bundle['boton.guardar']}"
                                 icon="fas fa-save"
                                 tipoBoton="btn-primary"
-                                render="panelObservaciones"
+                                process="panelObservacionesInternasGestor"
+                                render="panelObservacionesInternasGestor"
                                 onclick="atlas.ui.Loading.showLoad('appLoading')"
                                 oncomplete="atlas.ui.Loading.hideLoad('appLoading')"
-                                rendered="#{not expedienteBean.expedienteDTO.modoConsulta and not empty documentoBean.idDocumentoObservaciones}" />
-                            <!-- VMM 30/09/26: ajax="true" process="@this" - accion de solo lectura, no hace falta procesar el formulario completo. -->
-                            <atlasp:button
-                                action="#{documentoBean.cerrarObsIntGestorDialog}"
-                                ajax="true"
-                                process="@this"
+                                rendered="#{not expedienteBean.expedienteDTO.modoConsulta and not empty documentoBean.idDocumentoObservaciones and not documentoBean.perfilSoloConsultaDocumentos}" />
+                            <!-- VMM 16/11/26: el cierre es solo en el navegador (antes iba al servidor y, si antes se habia
+                                 abierto un historico, lo volvia a consultar y abrir, por eso tardaba tanto en cerrar) -->
+                            <p:commandButton type="button"
                                 value="#{bundle['boton.cerrar']}"
-                                alt="#{bundle['boton.cerrar']}"
                                 title="#{bundle['boton.cerrar']}"
                                 icon="fas fa-times"
-                                tipoBoton="btn-secondary"
-                                onclick="atlas.ui.Loading.showLoad('appLoading')"
-                                oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                                styleClass="ui-button ui-widget ui-state-default ui-corner-all ui-button-text-icon-left atlas-btn btn-secondary"
+                                onclick="PF('dialogObservacionesInternasGestor').hide();" />
                         </div>
                     </div>
                 </div>
@@ -1993,19 +1991,14 @@
                     value="#{bundle['convocatorias.detalle.solicitudes.expedientes.documentos.label.fecha.entrada']}" />
                  <p:column>
                     <div class="ui-g-12 ui-md-4 ui-lg-3">
-                        <p:calendar
-                            id="fechaRegistroSubir"
+                        <!-- VMM 16/11/26: se usa atlasp:calendario (como en Comunicaciones del ciudadano): trae el icono del calendario
+                             al lado de un campo de tamaño reducido. El style sube el z-index del desplegable para que no quede detras de la modal -->
+                        <!-- VMM 30/11/26 Sonar SJ131: el z-index del desplegable (.ui-datepicker) esta en css/saii_tramitacion.css -->
+                        <atlasp:calendario id="fechaRegistroSubir"
                             disabled="#{convocatoriasBean.modoConsulta}"
                             value="#{documentoBean.formularioDocExternoSubirDTO.fcRegistro}"
-                            pattern="dd/MM/yyyy HH:mm"
-                            mask="99/99/9999 99:99"
-                            navigator="true"
-                            yearRange="c-25:c+45" locale="es_ES"
-                            styleClass="atlas-cal"
-                            >
-                            <f:convertDateTime
-                                pattern="dd/MM/yyyy HH:mm" />
-                        </p:calendar>
+                            datePattern="dd/MM/yyyy HH:mm" enableManualInput="true" mask="99/99/9999 99:99"
+                            yearRange="c-25:c+45" />
                     </div>
                  
                 </p:column>
@@ -2279,20 +2272,14 @@
 <!--                             <f:convertDateTime -->
 <!--                                 pattern="dd/MM/yyyy HH:mm" /> -->
 <!--                         </p:calendar> -->
-                        <p:calendar
-                            id="fechaRegistroBIS"
+                        <!-- VMM 16/11/26: se usa atlasp:calendario (como en Comunicaciones del ciudadano): trae el icono del calendario
+                             al lado de un campo de tamaño reducido. El style sube el z-index del desplegable para que no quede detras de la modal -->
+                        <!-- VMM 30/11/26 Sonar SJ131: el z-index del desplegable (.ui-datepicker) esta en css/saii_tramitacion.css -->
+                        <atlasp:calendario id="fechaRegistroBIS"
                             disabled="#{convocatoriasBean.modoConsulta}"
                             value="#{documentoBean.formularioDocExternoDTO.fcRegistro}"
-                            pattern="dd/MM/yyyy HH:mm"
-                            mask="99/99/9999 99:99"
-                            navigator="true"
-                            yearRange="c-25:c+45" 
-                            locale="es_ES"
-                            styleClass="atlas-cal"
-                            showOn="both"
-                            panelStyle="z-index: 100000 !important;">
-                            <f:convertDateTime pattern="dd/MM/yyyy HH:mm" />
-                        </p:calendar>
+                            datePattern="dd/MM/yyyy HH:mm" enableManualInput="true" mask="99/99/9999 99:99"
+                            yearRange="c-25:c+45" />
                     </div>
                  
                 </p:column>
@@ -2377,12 +2364,7 @@
 
             </p:panelGrid>
         </p:outputPanel>
-        <style>
-        #ui-datepicker-div {
-            position: absolute !important;
-            z-index: 999999 !important;
-        }
-    </style>
+        <!-- VMM 30/11/26 Sonar SJ131: el estilo de #ui-datepicker-div esta en css/saii_tramitacion.css -->
     </p:dialog>
 
 </ui:composition>

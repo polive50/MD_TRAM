@@ -215,7 +215,11 @@ public enum ConvocatoriaToDTO implements Function<Convocatoria, ConvocatoriaDTO>
             dto.setItResProvConcDeneg("S".equalsIgnoreCase(entity.getItResProvConcDeneg()));
             dto.setItResProvExclusion("S".equalsIgnoreCase(entity.getItResProvExclusion()));
             dto.setItResProvDesistimiento("S".equalsIgnoreCase(entity.getItResProvDesistimiento()));
-            
+            // VMM 27/11/26 MD-3309
+            dto.setItAceptaProv("S".equalsIgnoreCase(entity.getItAceptaProv()));
+            // marcado por defecto: solo es false si en BD vale N
+            dto.setItNotifResDef(!"N".equalsIgnoreCase(entity.getItNotifResDef()));
+
             dto.setNmAnualJusEco(dto.getNmDurMaxAyuda());
             
         }

@@ -103,8 +103,11 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
                 + " TipoResolModalidad as t ");
         queryHql.append(" where e.solicitud.idSolicitud = s.idSolicitud");
         queryHql.append(" and s.convocatoria.idConvocatoria = c.idConvocatoria");
-        queryHql.append(" and s.convocatoriaArea.idConvocatoriaArea = ca.idConvocatoriaArea");
-        
+        // MD: en convocatorias iniciadas por participante la solicitud no tiene área/subárea
+        // asignada (son de la entidad); el área/subárea se asigna al expediente del participante.
+        queryHql.append(" and (s.convocatoriaArea.idConvocatoriaArea = ca.idConvocatoriaArea"
+                + " or e.convocatoriaArea.idConvocatoriaArea = ca.idConvocatoriaArea)");
+
         queryHql.append(" and e.fcBajaFila is null");
         queryHql.append(" and s.fcBajaFila is null");
         queryHql.append(" and c.fcBajaFila is null");
@@ -2731,13 +2734,16 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
 
         StringBuilder queryHql = new StringBuilder();
         queryHql.append(" select new org.madrid.saii.lib.dto.ResolucionExclusionDesistimientoDTO(");
-        queryHql.append(" ex.idExpediente,  ex.convocatoriaSubmod.tlSubmodalidad, ex.interesado.dsNombre, ex.cdExpediente,");
-        queryHql.append(" ex.estado.dsValor, ex.interesado.cdNumIden, req.requisito.cdCodigo)");
+        // VMM 24/11/26 MD-3290: la submodalidad no es obligatoria (ENLACE sin submodalidad dejaba el listado vacio); se muestra DS_SUBMODALIDAD
+        queryHql.append(" ex.idExpediente, coSub.dsSubmodalidad, inte.dsNombre, ex.cdExpediente,");
+        queryHql.append(" est.dsValor, inte.cdNumIden, req.requisito.cdCodigo)");
         queryHql.append(" from ExpedienteReq req");
         queryHql.append(" join req.expediente ex");
         queryHql.append(" join ex.solicitud so");
         queryHql.append(" join so.convocatoria co");
-        queryHql.append(" join ex.convocatoriaSubmod coSub");
+        queryHql.append(" join ex.estado est");
+        queryHql.append(" left join ex.convocatoriaSubmod coSub");
+        queryHql.append(" left join ex.interesado inte");
         queryHql.append(" where co.idConvocatoria = :idConvocatoria");
         
         queryHql.append(" and (");
@@ -2748,12 +2754,11 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
         
         queryHql.append(" and req.requisito.catalogo.idCatalogo = :idCatalogoRequisitos ");
         queryHql.append(" and req.itCumple = :itCumple");
-        queryHql.append(" and ex.convocatoriaSubmod.idConvocatoriaSubmod = coSub.idConvocatoriaSubmod ");
         queryHql.append(" and co.fcBajaFila is null");
         queryHql.append(" and so.fcBajaFila is null");
         queryHql.append(" and ex.fcBajaFila is null");
         queryHql.append(" and req.fcBajaFila is null");
-        queryHql.append(" order by ex.convocatoriaSubmod.tlSubmodalidad, ex.interesado.dsNombre,");
+        queryHql.append(" order by coSub.dsSubmodalidad, inte.dsNombre,");
         queryHql.append(" ex.cdExpediente, req.requisito.cdCodigo");
 
         Map<String, Object> params = new HashMap<>();
@@ -2778,12 +2783,15 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
 
         StringBuilder queryHql = new StringBuilder();
         queryHql.append(" select new org.madrid.saii.lib.dto.ResolucionExclusionDesistimientoDTO(");
-        queryHql.append(" ex.idExpediente,  ex.convocatoriaSubmod.tlSubmodalidad, ex.interesado.dsNombre, ex.cdExpediente,");
-        queryHql.append(" ex.estado.dsValor, ex.interesado.cdNumIden)");
+        // VMM 24/11/26 MD-3290: la submodalidad no es obligatoria (ENLACE sin submodalidad dejaba el listado vacio); se muestra DS_SUBMODALIDAD
+        queryHql.append(" ex.idExpediente, coSub.dsSubmodalidad, inte.dsNombre, ex.cdExpediente,");
+        queryHql.append(" est.dsValor, inte.cdNumIden)");
         queryHql.append(" from Expediente ex");
         queryHql.append(" join ex.solicitud so");
         queryHql.append(" join so.convocatoria co");
-        queryHql.append(" join ex.convocatoriaSubmod coSub");
+        queryHql.append(" join ex.estado est");
+        queryHql.append(" left join ex.convocatoriaSubmod coSub");
+        queryHql.append(" left join ex.interesado inte");
         queryHql.append(" where co.idConvocatoria = :idConvocatoria");
         
 //        queryHql.append(" and ex.estado.idValor in (:idsEstado)");
@@ -2792,11 +2800,10 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
         queryHql.append("      or (ex.estado.idValor = :idEstadoPendRevisionAleg and ex.estadoProvisional.idValor = :idEstadoExclProvis)");
         queryHql.append(" )");   
         
-        queryHql.append(" and ex.convocatoriaSubmod.idConvocatoriaSubmod = coSub.idConvocatoriaSubmod ");
         queryHql.append(" and co.fcBajaFila is null");
         queryHql.append(" and so.fcBajaFila is null");
         queryHql.append(" and ex.fcBajaFila is null");
-        queryHql.append(" order by ex.convocatoriaSubmod.tlSubmodalidad, ex.interesado.dsNombre,");
+        queryHql.append(" order by coSub.dsSubmodalidad, inte.dsNombre,");
         queryHql.append(" ex.cdExpediente");
 
         Map<String, Object> params = new HashMap<>();
@@ -2874,7 +2881,8 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
         StringBuilder queryHql = new StringBuilder();
         queryHql.append(" select ex.idExpediente, so.idSolicitud, ex.cdExpediente, ex.nmNota,");
         queryHql.append(" sm.dsSubmodalidad, it.dsNombre, it.cdNumIden, ep.idValor, ep.dsValor,");
-        queryHql.append(" sm.tlSubmodalidad, es.dsValor");
+        queryHql.append(" sm.tlSubmodalidad, es.dsValor, ec.idValor, ec.dsValor, ex.tlMotivoComite"); // VMM 18/11/26 MD-3226: resultado y motivo de la Comision
+        queryHql.append(", ra.dsValor, rr.dsValor, rv.dsValor, rf.dsValor"); // VMM 18/11/26 MD-3226: estados de revision (solo Excel)
         queryHql.append(" from Expediente ex");
         queryHql.append(" join ex.solicitud so");
         queryHql.append(" join so.convocatoria co");
@@ -2882,10 +2890,23 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
         queryHql.append(" left join ex.estado es");
         queryHql.append(" left join ex.interesado it");
         queryHql.append(" left join ex.estadoProvisional ep");
+        queryHql.append(" left join ex.estadoComite ec");
+        queryHql.append(" left join ex.estadoRevAdmin ra");
+        queryHql.append(" left join ex.estadoRevRequi rr");
+        queryHql.append(" left join ex.estadoRevEval rv");
+        queryHql.append(" left join ex.estadoRevFinan rf");
+        queryHql.append(" left join so.estado ss"); // VMM 23/11/26 MD-3226: estado de la solicitud
         queryHql.append(" where co.idConvocatoria = :idConvocatoria");
         if (idsEstadoExcluidos != null && !idsEstadoExcluidos.isEmpty()) {
             queryHql.append(" and ex.estado.idValor not in (:idsEstadoExcluidos)");
         }
+        // VMM 23/11/26 MD-3226: mismos criterios que solapaSolicitudes sin "Mostrar Iniciadas":
+        // fuera los expedientes iniciados, propuestos, no aceptados y rechazados definitivos
+        // (ExpedienteServiceImpl.obtenerExpedienteEstructurado) y solo solicitudes en los estados que
+        // lista SolicitudBean (presentada, desistida, excluida, renunciada, denegada, concedida y
+        // concedida desistida; la iniciada solo sale con el check)
+        queryHql.append(" and (es.nmConstante is null or es.nmConstante not in (:estadosExpOcultos))");
+        queryHql.append(" and ss.nmConstante in (:estadosSolVisibles)");
         queryHql.append(" and co.fcBajaFila is null");
         queryHql.append(" and so.fcBajaFila is null");
         queryHql.append(" and ex.fcBajaFila is null");
@@ -2895,6 +2916,13 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
         if (idsEstadoExcluidos != null && !idsEstadoExcluidos.isEmpty()) {
             params.put("idsEstadoExcluidos", idsEstadoExcluidos);
         }
+        params.put("estadosExpOcultos", Arrays.asList(Constantes.EstadoExpediente.INICIADA,
+                Constantes.EstadoExpediente.PROPUESTA, Constantes.EstadoExpediente.NO_ACEPTADA,
+                Constantes.EstadoExpediente.RECHAZADO_DEFINITIVO));
+        params.put("estadosSolVisibles", Arrays.asList(Constantes.EstadoSolicitud.PRESENTADA,
+                Constantes.EstadoSolicitud.DESISTIDA, Constantes.EstadoSolicitud.EXCLUIDA,
+                Constantes.EstadoSolicitud.RENUNCIADA, Constantes.EstadoSolicitud.DENEGADA,
+                Constantes.EstadoSolicitud.CONCEDIDA, Constantes.EstadoSolicitud.CONCEDIDA_DESISTIDA));
 
         List<Object[]> filas = (List<Object[]>) super.executeHQLQueryList(queryHql.toString(),
                 params);
@@ -2920,6 +2948,14 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
             dto.setNif((String) fila[6]);
             dto.setIdEstadoProvisional((Integer) fila[7]);
             dto.setDsEstadoProvisional((String) fila[8]);
+            // VMM 18/11/26 MD-3226: resultado y motivo grabados de la Comision de seleccion
+            dto.setIdEstadoComite((Integer) fila[11]);
+            dto.setDsEstadoComite((String) fila[12]);
+            dto.setMotivo((String) fila[13]);
+            dto.setDsEstadoRevAdmin((String) fila[14]);
+            dto.setDsEstadoRevRequi((String) fila[15]);
+            dto.setDsEstadoRevEval((String) fila[16]);
+            dto.setDsEstadoRevFinan((String) fila[17]);
             resultado.add(dto);
             idsExpediente.add(dto.getIdExpediente());
         }
@@ -3465,5 +3501,121 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
                        queryHql.toString(), params);
        return listado;
    }
-  
+
+   @Override
+   public List<PropuestaResolucionDTO> listaPropuestaResolucionComite(
+           Integer idConvocatoria, List<Integer> idsEstadosComite) {
+
+       StringBuilder queryHql = new StringBuilder();
+       queryHql.append("select new org.madrid.saii.lib.dto.PropuestaResolucionDTO(");
+       queryHql.append(" ex.idExpediente,");
+       queryHql.append(" coSub.tlSubmodalidad,");
+       queryHql.append(" int.dsNombre,");
+       queryHql.append(" ex.cdExpediente,");
+       queryHql.append(" est.dsValor,");
+       queryHql.append(" int.cdNumIden,");
+       queryHql.append(" est.idValor");
+       queryHql.append(") ");
+
+       queryHql.append("from Expediente ex ");
+       queryHql.append("inner join ex.solicitud so ");
+       queryHql.append("inner join so.convocatoria co ");
+       queryHql.append("left join so.convocatoriaSubmod coSub ");
+       queryHql.append("left join ex.interesado int ");
+       queryHql.append("left join ex.estadoProvisional ep ");
+       queryHql.append("left join ex.estado est ");
+
+       queryHql.append("where co.idConvocatoria = :idConvocatoria ");
+       queryHql.append("and ex.estadoComite.idValor in (:idsEstadosComite) ");
+       queryHql.append("and co.fcBajaFila is null ");
+       queryHql.append("and so.fcBajaFila is null ");
+       queryHql.append("and ex.fcBajaFila is null ");
+       queryHql.append("order by coSub.dsSubmodalidad, int.dsNombre, ex.cdExpediente");
+
+       Map<String, Object> params = new HashMap<>();
+       params.put("idConvocatoria", idConvocatoria);
+       params.put("idsEstadosComite", idsEstadosComite);
+
+       @SuppressWarnings("unchecked")
+       List<PropuestaResolucionDTO> listado =
+               (List<PropuestaResolucionDTO>) super.executeHQLQueryList(
+                       queryHql.toString(), params);
+       return listado;
+   }
+
+   @Override
+   public List<PropuestaResolucionDTO> listaPropuestaResolucionExcluyendoEstados(
+           Integer idConvocatoria, List<Integer> idsEstadosExcluir) {
+
+       StringBuilder queryHql = new StringBuilder();
+       queryHql.append("select new org.madrid.saii.lib.dto.PropuestaResolucionDTO(");
+       queryHql.append(" ex.idExpediente,");
+       queryHql.append(" coSub.tlSubmodalidad,");
+       queryHql.append(" int.dsNombre,");
+       queryHql.append(" ex.cdExpediente,");
+       queryHql.append(" est.dsValor,");
+       queryHql.append(" int.cdNumIden");
+       queryHql.append(") ");
+       queryHql.append("from Expediente ex ");
+       queryHql.append("inner join ex.solicitud so ");
+       queryHql.append("inner join so.convocatoria co ");
+       queryHql.append("left join ConvocatoriaSubmod coSub on co.idConvocatoria = coSub.idConvocatoria ");
+       queryHql.append("left join ex.interesado int ");
+       queryHql.append("left join ex.estado est ");
+       queryHql.append("where co.idConvocatoria = :idConvocatoria ");
+       if (idsEstadosExcluir != null && !idsEstadosExcluir.isEmpty()) {
+           queryHql.append("and (est.idValor is null or est.idValor not in (:idsEstadosExcluir)) ");
+       }
+       queryHql.append("and co.fcBajaFila is null ");
+       queryHql.append("and so.fcBajaFila is null ");
+       queryHql.append("and ex.fcBajaFila is null ");
+       queryHql.append("order by coSub.tlSubmodalidad, int.dsNombre, ex.cdExpediente");
+
+       Map<String, Object> params = new HashMap<>();
+       params.put("idConvocatoria", idConvocatoria);
+       if (idsEstadosExcluir != null && !idsEstadosExcluir.isEmpty()) {
+           params.put("idsEstadosExcluir", idsEstadosExcluir);
+       }
+
+       @SuppressWarnings("unchecked")
+       List<PropuestaResolucionDTO> listado =
+               (List<PropuestaResolucionDTO>) super.executeHQLQueryList(
+                       queryHql.toString(), params);
+       return listado;
+   }
+   
+   @Override
+   @SuppressWarnings("unchecked")
+   public Map<Integer, Double> obtenerAyudaConcedidaPorExpedientes(List<Integer> idsExpediente) {
+       Map<Integer, Double> ayudaPorExpediente = new HashMap<>();
+       if (idsExpediente == null || idsExpediente.isEmpty()) {
+           return ayudaPorExpediente;
+       }
+
+       for (int desde = 0; desde < idsExpediente.size(); desde += 500) {
+           List<Integer> lote = new ArrayList<>(
+                   idsExpediente.subList(desde, Math.min(desde + 500, idsExpediente.size())));
+
+           StringBuilder queryAyuda = new StringBuilder();
+           queryAyuda.append(" select pr.idExpediente, max(pr.nmAyuda)");
+           queryAyuda.append(" from ExpedientePresup pr");
+           queryAyuda.append(" where pr.idExpediente in (:idsExpediente)");
+           queryAyuda.append(" and pr.fcBajaFila is null");
+           queryAyuda.append(" group by pr.idExpediente, pr.nmPresup");
+
+           Map<String, Object> paramsAyuda = new HashMap<>();
+           paramsAyuda.put("idsExpediente", lote);
+
+           List<Object[]> ayudas = (List<Object[]>) super.executeHQLQueryList(
+                   queryAyuda.toString(), paramsAyuda);
+           for (Object[] ayuda : ayudas) {
+               if (ayuda[1] != null) {
+                   ayudaPorExpediente.merge((Integer) ayuda[0], (Double) ayuda[1], Double::sum);
+               }
+           }
+       }
+       return ayudaPorExpediente;
+   }
+
+
 }

@@ -1509,6 +1509,11 @@ public class PdfServiceImpl implements PdfService {
      */
     @Override
     public DocumentoDTO descargarExpediente(ExpedienteDTO expedienteDTO) throws ServiceException {
+        return this.descargarExpediente(expedienteDTO, false);
+    }
+
+    @Override
+    public DocumentoDTO descargarExpediente(ExpedienteDTO expedienteDTO, boolean conFechaFirma) throws ServiceException {
         byte[] expedientePdf = null;
 
         // Si hay código de EREG lo descargamos de EREG
@@ -1531,7 +1536,7 @@ public class PdfServiceImpl implements PdfService {
         } else {
 
             // Recuperamos los valores a insertar en el PDF
-            HashMap<String, String> hamCampos = this.pdfCamposService.rellenarCampos(expedienteDTO);
+            HashMap<String, String> hamCampos = this.pdfCamposService.rellenarCampos(expedienteDTO, conFechaFirma);
 
             // Construimos la plantilla PDF
             byte[] plantillaPdf = this.obtenerPlantilla(expedienteDTO, hamCampos);
@@ -3496,7 +3501,7 @@ public class PdfServiceImpl implements PdfService {
     }
     
     private Document crearInformeEval( Document document, ConvocatoriaDTO convocatoriaDTO, ExpedienteEvalDTO expedienteEvalDTO,  List<InformeEvaluacionDTO> lstInfoEvaluacion,
-            List<EvaluacionDTO> listaEvaluacion, Boolean docFirmado) throws DocumentException, ServiceException {
+            List<EvaluacionDTO> listaEvaluacion, Boolean docFirmado, Boolean ocultarDatosFirmantes) throws DocumentException, ServiceException {
         
         informeHelperPdfService.agregarFilaVacio(document, 1);
         
@@ -3517,7 +3522,10 @@ public class PdfServiceImpl implements PdfService {
         
         String datosCoordinador = StringUtils.EMPTY;
         String datosEvaluador = StringUtils.EMPTY;
-        //if (Boolean.TRUE.equals(docFirmado)) {
+        // Informe sin firma (itFirmado IS NULL, regenerado anonimizado): no se muestran los
+        // nombres de evaluador/coordinador. En el resto de casos (firmado, borrador o la copia
+        // sin firma que acompaña al firmado al cerrar el informe) sí se muestran.
+        if (!Boolean.TRUE.equals(ocultarDatosFirmantes)) {
             ExpedienteEvalDTO expedienteEvalActual = this.expedienteEvalService
                     .buscarId(expedienteEvalDTO.getIdExpedienteEval());
 
@@ -3534,9 +3542,9 @@ public class PdfServiceImpl implements PdfService {
                                 .obtenerNombreCompleto(expedienteEvalCoordinador.getPersonaDTO());
                     }
                 }
-            
+
             }
-       // }
+        }
        
         String datosSolicitante="";
         InteresadoDTO solictante = lstInfoEvaluacion.get(0).getSolictante();
@@ -3600,6 +3608,12 @@ public class PdfServiceImpl implements PdfService {
     @Override
     public Document crearFormularioEvaluacionDatosIdExpEval(ByteArrayOutputStream baos,Document document,ExpedienteEvalDTO expedienteEvalDTO,Boolean docFirmado)
             throws ServiceException {
+        return this.crearFormularioEvaluacionDatosIdExpEval(baos, document, expedienteEvalDTO, docFirmado, Boolean.FALSE);
+    }
+
+    @Override
+    public Document crearFormularioEvaluacionDatosIdExpEval(ByteArrayOutputStream baos,Document document,ExpedienteEvalDTO expedienteEvalDTO,Boolean docFirmado,Boolean ocultarDatosFirmantes)
+            throws ServiceException {
 
        if (Objects.isNull(expedienteEvalDTO.getIdExpedienteEval())
                 || Objects.isNull(expedienteEvalDTO.getInformeDTO())
@@ -3633,7 +3647,7 @@ public class PdfServiceImpl implements PdfService {
             document.open();
 
            this.crearInformeEval( document,  convocatoriaDTO,  expedienteEvalDTO,  lstInfoEvaluacion,
-                   listaEvaluacion, docFirmado) ;
+                   listaEvaluacion, docFirmado, ocultarDatosFirmantes) ;
 
             this.crearFormularioEvaluacionDatosIdExpEvalEvaluaciones(listaEvaluacion, document,
                    expedienteEvalDTO);
@@ -7142,8 +7156,17 @@ public class PdfServiceImpl implements PdfService {
      // Actualizamos los estados del expediente
         Expediente expedienteFirmado = this.expedienteDAO.find(expedienteDTO.getIdExpediente());
 
-         
-        expedienteFirmado.setEstado(new CatalogosValores(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_REVISION_ACEPTACION_DESIST)));
+        // Para resolución conjunta (expediente en APROBADO_PROVISIONAL) se asigna el
+        // estado de pendiente de revision de aceptacion/desistimiento provisional;
+        // para el resto (resolución individual/definitivo) se mantiene el estado habitual.
+        Integer nuevoEstadoAceptacion = Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_REVISION_ACEPTACION_DESIST;
+        if (expedienteFirmado.getEstado() != null && expedienteFirmado.getEstado().getIdValor() != null
+                && expedienteFirmado.getEstado().getIdValor().equals(
+                        utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL))) {
+            nuevoEstadoAceptacion = Constantes.EstadoExpediente.CONCEDIDO_PROVISIONAL_PENDIENTE_REVISION_ACEPTACION_DESIST;
+        }
+
+        expedienteFirmado.setEstado(new CatalogosValores(utilConstantes.getGlobalCatalogosValores().get(nuevoEstadoAceptacion)));
 
         this.expedienteDAO.update(expedienteFirmado);
         this.expedienteHistDAO.crearHistorico(expedienteFirmado,
@@ -7835,7 +7858,7 @@ public class PdfServiceImpl implements PdfService {
 
 
   @Override
-    public DocumentoDTO descargarZipBorradorSolicitud(Integer idSolicitud) throws ServiceException {
+    public DocumentoDTO descargarZipBorradorSolicitud(Integer idSolicitud, boolean conFechaFirma) throws ServiceException {
 
         DocumentoDTO documentoDTO = new DocumentoDTO();
 
@@ -7849,7 +7872,7 @@ public class PdfServiceImpl implements PdfService {
             ZipOutputStream zos = new ZipOutputStream(baos);
 
             for (ExpedienteDTO dto : lstExpedientesDTO) {
-                this.empaquetarBorradorZip(dto, zos);
+                this.empaquetarBorradorZip(dto, zos, conFechaFirma);
             }
 
             zos.closeEntry();
@@ -7865,14 +7888,14 @@ public class PdfServiceImpl implements PdfService {
 
         return documentoDTO;
     }
-    
-    private void empaquetarBorradorZip(ExpedienteDTO dto, ZipOutputStream zos) throws ServiceException {
+
+    private void empaquetarBorradorZip(ExpedienteDTO dto, ZipOutputStream zos, boolean conFechaFirma) throws ServiceException {
 
         try {
 
             // Obtenemos el impreso relleno de cada expediente
             dto.setCdEreg(null);
-            byte[] impreso = this.descargarExpediente(dto).getContenidoFichero();
+            byte[] impreso = this.descargarExpediente(dto, conFechaFirma).getContenidoFichero();
             log.debug("impreso solicitud: " + Base64.getEncoder().encodeToString(impreso));
            
             String cdExpediente = dto.getCdExpediente().replace("/", "_");

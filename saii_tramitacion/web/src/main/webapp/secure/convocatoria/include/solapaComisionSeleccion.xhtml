@@ -12,18 +12,6 @@
 
     <p:outputPanel id="panelComisionSeleccion">
 
-        <h:panelGroup id="botoneraComisionSeleccion" layout="block">
-            <atlasp:button ajax="false"
-                action="#{resolucionConvBean.descargarExcelComisionSeleccion}"
-                value="#{bundle['resolucion.comision.seleccion.exportar']}"
-                alt="#{bundle['resolucion.comision.seleccion.exportar']}"
-                title="#{bundle['resolucion.comision.seleccion.exportar']}"
-                icon="fas fa-file-excel" tipoBoton="btn-success">
-            </atlasp:button>
-        </h:panelGroup>
-
-        <div class="space" />
-
         <h:outputText styleClass="tituloFormulario"
             value="#{bundle['resolucion.comision.seleccion.titulo']}" />
 
@@ -133,6 +121,164 @@
                 </ui:define>
             </atlasp:columnaListaPaginada>
         </atlasp:listaPaginada>
+
+        <div class="space" />
+
+        <!-- VMM 17/11/26 MD-3226: botones debajo de la tabla; "Subir resultado" solo para el perfil gestor -->
+        <h:panelGroup id="botoneraComisionSeleccion" layout="block">
+            <atlasp:button id="botonExportarComisionSeleccion" ajax="false"
+                action="#{resolucionConvBean.descargarExcelComisionSeleccion}"
+                value="#{bundle['resolucion.comision.seleccion.exportar']}"
+                alt="#{bundle['resolucion.comision.seleccion.exportar']}"
+                title="#{bundle['resolucion.comision.seleccion.exportar']}"
+                icon="fas fa-file-excel" tipoBoton="btn-success">
+            </atlasp:button>
+            <atlasp:button id="botonSubirResultadoComision" ajax="true"
+                action="#{resolucionConvBean.subirResultadoComisionDialog}"
+                value="#{bundle['resolucion.comision.seleccion.subir']}"
+                alt="#{bundle['resolucion.comision.seleccion.subir']}"
+                title="#{bundle['resolucion.comision.seleccion.subir']}"
+                icon="fa fa-upload" tipoBoton="btn-primary"
+                rendered="#{resolucionConvBean.habilitarSubirResultadoComision()}"
+                process="@this" update="outPanelSubirResultadoComision" />
+            <!-- VMM 30/11/26 MD-3321: si ya se envio la resolucion provisional, el titulo explica por que esta deshabilitado -->
+            <atlasp:button id="botonSubirResultadoComisionDisabled" type="button" disabled="true"
+                value="#{bundle['resolucion.comision.seleccion.subir']}"
+                alt="#{resolucionConvBean.resolucionProvisionalEnviada ? bundle['resolucion.comision.seleccion.subir.resolucion.provisional'] : bundle['resolucion.comision.seleccion.subir']}"
+                title="#{resolucionConvBean.resolucionProvisionalEnviada ? bundle['resolucion.comision.seleccion.subir.resolucion.provisional'] : bundle['resolucion.comision.seleccion.subir']}"
+                icon="fa fa-upload" tipoBoton="btn-primary"
+                rendered="#{!resolucionConvBean.habilitarSubirResultadoComision()}" />
+        </h:panelGroup>
     </p:outputPanel>
+
+    <!-- VMM 17/11/26 MD-3226: carga del Excel cumplimentado por la Comisión -->
+    <p:dialog id="dialogSubirResultadoComision"
+        widgetVar="dialogSubirResultadoComision"
+        header="#{bundle['resolucion.comision.seleccion.subir']}"
+        closable="false" dynamic="true" modal="true" width="25%"
+        onShow="atlas.ui.Loading.hideLoad('appLoading')">
+        <atlasp:facesMessages id="fmSubirResultadoComision" modo="notificar" />
+        <p:outputPanel id="outPanelSubirResultadoComision">
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <h:outputText styleClass="tituloFormulario"
+                    value="#{bundle['resolucion.comision.seleccion.subir']}" />
+                <h:outputText value="#{bundle['resolucion.comision.seleccion.subir.info']}" />
+            </p:panelGrid>
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <h:outputText
+                    value="#{bundle['convocatorias.tab.documentos.label.archivo']}" />
+                <p:fileUpload value="#{resolucionConvBean.archivoResultadoComision}"
+                    mode="simple" skinSimple="true"
+                    label="#{bundle['convocatorias.tab.documentos.label.archivo.elegir']}"
+                    accept=".xls" allowTypes="/(\.|\/)(xls)$/"
+                    invalidFileMessage="#{bundle['resolucion.comision.seleccion.subir.xls']}" />
+            </p:panelGrid>
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <p:column>
+                    <atlasp:button
+                        actionListener="#{resolucionConvBean.cargarResultadoComision}"
+                        ajax="false" value="#{bundle['resolucion.comision.seleccion.subir.cargar']}"
+                        alt="#{bundle['resolucion.comision.seleccion.subir.cargar']}"
+                        title="#{bundle['resolucion.comision.seleccion.subir.cargar']}"
+                        icon="fa fa-upload" tipoBoton="btn-success"
+                        onclick="atlas.ui.Loading.showLoad('appLoading')"
+                        oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                    <atlasp:button value="#{bundle['popup.cerrar']}"
+                        alt="#{bundle['popup.cerrar']}" title="#{bundle['popup.cerrar']}"
+                        icon="fas fa-times" tipoBoton="btn-secondary"
+                        action="#{resolucionConvBean.cerrarSubirResultadoComisionDialog}"
+                        process="@this" update="outPanelSubirResultadoComision"
+                        onclick="atlas.ui.Loading.showLoad('appLoading')"
+                        oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                </p:column>
+            </p:panelGrid>
+        </p:outputPanel>
+    </p:dialog>
+
+    <!-- VMM 17/11/26 MD-3226: incumplimientos del Excel de la Comisión (no se actualiza ningún expediente) -->
+    <p:dialog id="dialogErroresResultadoComision"
+        widgetVar="dialogErroresResultadoComision"
+        header="#{bundle['resolucion.comision.seleccion.errores.titulo']}"
+        closable="false" dynamic="false" modal="true" width="50%"
+        onShow="atlas.ui.Loading.hideLoad('appLoading')">
+        <p:outputPanel id="outPanelErroresResultadoComision">
+            <atlasp:message tipo="error"
+                texto="#{bundle['resolucion.comision.seleccion.errores.info']}" />
+            <div style="max-height: 400px; overflow-y: auto;">
+                <ul>
+                    <ui:repeat value="#{resolucionConvBean.erroresResultadoComision}" var="error">
+                        <li><h:outputText value="#{error}" /></li>
+                    </ui:repeat>
+                </ul>
+            </div>
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <p:column>
+                    <atlasp:button value="#{bundle['popup.cerrar']}"
+                        alt="#{bundle['popup.cerrar']}" title="#{bundle['popup.cerrar']}"
+                        icon="fas fa-times" tipoBoton="btn-secondary"
+                        action="#{resolucionConvBean.cerrarErroresResultadoComisionDialog}"
+                        process="@this" update="outPanelErroresResultadoComision" />
+                </p:column>
+            </p:panelGrid>
+        </p:outputPanel>
+    </p:dialog>
+
+    <!-- VMM 18/11/26 MD-3226: previsualización del resultado de la Comisión antes de confirmar
+         (los resultados validados están en sesión; aún no se ha grabado nada) -->
+    <p:dialog id="dialogPrevisualizarResultadoComision"
+        widgetVar="dialogPrevisualizarResultadoComision"
+        header="#{bundle['resolucion.comision.seleccion.previsualizar.titulo']}"
+        closable="false" dynamic="false" modal="true" width="50%"
+        onShow="atlas.ui.Loading.hideLoad('appLoading')">
+        <p:outputPanel id="outPanelPrevisualizarResultadoComision">
+            <atlasp:message tipo="info"
+                texto="#{bundle['resolucion.comision.seleccion.previsualizar.info']}" />
+            <p:dataTable id="tablaResumenResultadoComision" var="fila"
+                value="#{resolucionConvBean.resumenResultadoComision}">
+                <p:column headerText="#{bundle['resolucion.comision.seleccion.previsualizar.resultado']}">
+                    <h:outputText value="#{fila.resultado}"
+                        style="#{fila.resultado eq 'Total' ? 'font-weight: bold;' : ''}" />
+                </p:column>
+                <p:column headerText="#{bundle['resolucion.comision.seleccion.previsualizar.numero']}"
+                    style="text-align: right;">
+                    <h:outputText value="#{fila.numeroExpedientes}"
+                        style="#{fila.resultado eq 'Total' ? 'font-weight: bold;' : ''}" />
+                </p:column>
+                <p:column headerText="#{bundle['resolucion.comision.seleccion.previsualizar.cuantia']}"
+                    style="text-align: right;">
+                    <h:outputText value="#{fila.cuantia}" rendered="#{not empty fila.cuantia}"
+                        style="#{fila.resultado eq 'Total' ? 'font-weight: bold;' : ''}">
+                        <f:convertNumber pattern="#,##0.00 €" />
+                    </h:outputText>
+                    <h:outputText value="—" rendered="#{empty fila.cuantia}" />
+                </p:column>
+            </p:dataTable>
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <p:column>
+                    <atlasp:button id="botonConfirmarResultadoComision"
+                        value="#{bundle['resolucion.comision.seleccion.previsualizar.confirmar']}"
+                        alt="#{bundle['resolucion.comision.seleccion.previsualizar.confirmar']}"
+                        title="#{bundle['resolucion.comision.seleccion.previsualizar.confirmar']}"
+                        icon="fas fa-check" tipoBoton="btn-success"
+                        action="#{resolucionConvBean.confirmarResultadoComision}"
+                        process="@this"
+                        update="panelComisionSeleccion :convocatoriaForm:convocatoriaFormMessages"
+                        onclick="atlas.ui.Loading.showLoad('appLoading')"
+                        oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                    <atlasp:button id="botonCancelarResultadoComision"
+                        value="#{bundle['resolucion.comision.seleccion.previsualizar.cancelar']}"
+                        alt="#{bundle['resolucion.comision.seleccion.previsualizar.cancelar']}" title="#{bundle['resolucion.comision.seleccion.previsualizar.cancelar']}"
+                        icon="fas fa-times" tipoBoton="btn-secondary"
+                        action="#{resolucionConvBean.cancelarResultadoComision}"
+                        process="@this" update="outPanelPrevisualizarResultadoComision" />
+                </p:column>
+            </p:panelGrid>
+        </p:outputPanel>
+    </p:dialog>
 
 </ui:composition>

@@ -139,6 +139,33 @@ public class InteresadoDTO extends AuditoriaDTO implements Serializable {
     private String cdCodigoPostal;
 
     /**
+     * Campo dsDireccionExtra1: dirección (línea 1) de la dirección extranjera, cuando el
+     * interesado selecciona un país distinto de España. Obligatorio en ese caso.
+     */
+    private String dsDireccionExtra1;
+
+    /**
+     * Campo dsDireccionExtra2: dirección (línea 2, opcional) de la dirección extranjera.
+     */
+    private String dsDireccionExtra2;
+
+    /**
+     * Campo dsLocalidadExtra: ciudad o localidad de la dirección extranjera. Obligatorio.
+     */
+    private String dsLocalidadExtra;
+
+    /**
+     * Campo dsProvinciaExtra: estado, provincia o región de la dirección extranjera. Opcional.
+     */
+    private String dsProvinciaExtra;
+
+    /**
+     * Campo cdCodigoPostalExtra: código postal de la dirección extranjera (máx. 20 caracteres).
+     * Opcional.
+     */
+    private String cdCodigoPostalExtra;
+
+    /**
      * Campo dsNumero
      */
     private String dsNumero;

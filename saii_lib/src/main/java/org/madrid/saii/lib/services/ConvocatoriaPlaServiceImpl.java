@@ -361,6 +361,8 @@ public class ConvocatoriaPlaServiceImpl
             convocatoriaPla.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_DEFINITVA_CONV);
         } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA).equals(valorTramite.getIdValor())) {
             convocatoriaPla.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_ACEPTACION_DESISTIMIENTO_AYUDA);
+        } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO).equals(valorTramite.getIdValor())) {
+            convocatoriaPla.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO);
         }
         
         if (tipoResolModalidad != null 
@@ -525,6 +527,8 @@ public class ConvocatoriaPlaServiceImpl
            dto.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_DEFINITVA_CONV);
        } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA).equals(valorTramite.getIdValor())) {
            dto.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_ACEPTACION_DESISTIMIENTO_AYUDA);
+       } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO).equals(valorTramite.getIdValor())) {
+           dto.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO);
        }
        
        if (tipoResolModalidad != null 

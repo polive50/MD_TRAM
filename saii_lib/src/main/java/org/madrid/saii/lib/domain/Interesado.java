@@ -127,6 +127,31 @@ public class Interesado implements Serializable {
     private String cdCodigoPostal;
 
     /**
+     * Representa el campo dsDireccionExtra1 del objeto de dominio
+     */
+    private String dsDireccionExtra1;
+
+    /**
+     * Representa el campo dsDireccionExtra2 del objeto de dominio
+     */
+    private String dsDireccionExtra2;
+
+    /**
+     * Representa el campo dsLocalidadExtra del objeto de dominio
+     */
+    private String dsLocalidadExtra;
+
+    /**
+     * Representa el campo dsProvinciaExtra del objeto de dominio
+     */
+    private String dsProvinciaExtra;
+
+    /**
+     * Representa el campo cdCodigoPostalExtra del objeto de dominio
+     */
+    private String cdCodigoPostalExtra;
+
+    /**
      * Representa el campo dsNumero del objeto de dominio
      */
     private String dsNumero;
@@ -627,6 +652,96 @@ public class Interesado implements Serializable {
      */
     public void setCdCodigoPostal(String cdCodigoPostal) {
         this.cdCodigoPostal = cdCodigoPostal;
+    }
+
+    /**
+     * @return Devuelve el valor del campo dsDireccionExtra1
+     */
+
+    @Column(name = "DS_DIRECCION_EXTRA1", nullable = true)
+    public String getDsDireccionExtra1() {
+        return this.dsDireccionExtra1;
+    }
+
+    /**
+     * Establece el valor del campo dsDireccionExtra1 de la entidad Interesado
+     *
+     * @param dsDireccionExtra1 El valor a establecer
+     */
+    public void setDsDireccionExtra1(String dsDireccionExtra1) {
+        this.dsDireccionExtra1 = dsDireccionExtra1;
+    }
+
+    /**
+     * @return Devuelve el valor del campo dsDireccionExtra2
+     */
+
+    @Column(name = "DS_DIRECCION_EXTRA2", nullable = true)
+    public String getDsDireccionExtra2() {
+        return this.dsDireccionExtra2;
+    }
+
+    /**
+     * Establece el valor del campo dsDireccionExtra2 de la entidad Interesado
+     *
+     * @param dsDireccionExtra2 El valor a establecer
+     */
+    public void setDsDireccionExtra2(String dsDireccionExtra2) {
+        this.dsDireccionExtra2 = dsDireccionExtra2;
+    }
+
+    /**
+     * @return Devuelve el valor del campo dsLocalidadExtra
+     */
+
+    @Column(name = "DS_LOCALIDAD_EXTRA", nullable = true)
+    public String getDsLocalidadExtra() {
+        return this.dsLocalidadExtra;
+    }
+
+    /**
+     * Establece el valor del campo dsLocalidadExtra de la entidad Interesado
+     *
+     * @param dsLocalidadExtra El valor a establecer
+     */
+    public void setDsLocalidadExtra(String dsLocalidadExtra) {
+        this.dsLocalidadExtra = dsLocalidadExtra;
+    }
+
+    /**
+     * @return Devuelve el valor del campo dsProvinciaExtra
+     */
+
+    @Column(name = "DS_PROVINCIA_EXTRA", nullable = true)
+    public String getDsProvinciaExtra() {
+        return this.dsProvinciaExtra;
+    }
+
+    /**
+     * Establece el valor del campo dsProvinciaExtra de la entidad Interesado
+     *
+     * @param dsProvinciaExtra El valor a establecer
+     */
+    public void setDsProvinciaExtra(String dsProvinciaExtra) {
+        this.dsProvinciaExtra = dsProvinciaExtra;
+    }
+
+    /**
+     * @return Devuelve el valor del campo cdCodigoPostalExtra
+     */
+
+    @Column(name = "CD_CODIGO_POSTAL_EXTRA", nullable = true)
+    public String getCdCodigoPostalExtra() {
+        return this.cdCodigoPostalExtra;
+    }
+
+    /**
+     * Establece el valor del campo cdCodigoPostalExtra de la entidad Interesado
+     *
+     * @param cdCodigoPostalExtra El valor a establecer
+     */
+    public void setCdCodigoPostalExtra(String cdCodigoPostalExtra) {
+        this.cdCodigoPostalExtra = cdCodigoPostalExtra;
     }
 
     /**

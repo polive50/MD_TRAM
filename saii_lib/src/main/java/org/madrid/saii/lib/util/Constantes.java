@@ -874,7 +874,21 @@ public final class Constantes {
         public static final Integer PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL = 257;
 
         public static final Integer PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL = 258;
+
+        /** VMM 24/11/26 MD-3291: resultado Suspenso de la Comision de seleccion (nuevo en catalogo) */
+        public static final Integer PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL = 1990;
+
+        /** Constante Concedido provisional pendiente revisión aceptación/desistimiento - resolución conjunta */
+        public static final Integer CONCEDIDO_PROVISIONAL_PENDIENTE_REVISION_ACEPTACION_DESIST = 259;
         
+        public static final Integer PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO = 260;
+        
+        public static final Integer PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO = 261;
+        
+        public static final Integer PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO = 263;
+        
+        public static final Integer PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO = 262;
+
     }
 
     /**
@@ -1042,6 +1056,10 @@ public final class Constantes {
         
         /** Constante codigo EXCLUIDO PROVISIONAL */
         public static final Integer EXCLUSION_PROVISIONAL = 292;
+        
+        public static final Integer PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO = 293;
+        
+        public static final Integer PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO = 294;
 
     }
 
@@ -1314,9 +1332,9 @@ public final class Constantes {
 
         public static final String NOMBRE_ARCHIVO_EXTENSION = "pdf";
         
-        public static final String PLANTILLA_RESOLUCION_PROVISIONAL_CONV = "SAII-resolucion_prov";
+        public static final String PLANTILLA_RESOLUCION_PROVISIONAL_CONV = "SAII-Resol_Prov";
         
-        public static final String PLANTILLA_RESOLUCION_DEFINITVA_CONV = "SAII-resolucion_def";
+        public static final String PLANTILLA_RESOLUCION_DEFINITVA_CONV = "SAII-Resol_Def"; // antes SAII-resolucion_def
         
         public static final String PLANTILLA_ACEPTACION_DESISTIMIENTO_AYUDA = "SAII-aceptacion_ayuda";
 	

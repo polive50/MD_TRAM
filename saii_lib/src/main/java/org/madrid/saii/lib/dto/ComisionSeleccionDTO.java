@@ -64,6 +64,21 @@ public class ComisionSeleccionDTO implements Serializable {
     /** Motivo u observaciones de la Comisión. */
     private String motivo;
 
+    /** VMM 18/11/26 MD-3226: resultado grabado de la Comisión (SAII_EXPEDIENTE.ID_ESTADO_COMITE). */
+    private Integer idEstadoComite;
+
+    /** VMM 18/11/26 MD-3226: descripción del resultado grabado de la Comisión. */
+    private String dsEstadoComite;
+
+    /** VMM 18/11/26 MD-3226: estados de las revisiones del expediente (solo para el Excel). */
+    private String dsEstadoRevAdmin;
+
+    private String dsEstadoRevRequi;
+
+    private String dsEstadoRevEval;
+
+    private String dsEstadoRevFinan;
+
     /** Constructor. */
     public ComisionSeleccionDTO() {
         super();

@@ -343,5 +343,31 @@ public interface ExpedienteDAO extends BaseDAO<Expediente, Integer> {
      */
     List<PropuestaResolucionDTO> listaPropuestaResolucion(
             Integer idConvocatoria, List<Integer> idsEstados);
+    
+    /**
+     * Permite recuperar los expedientes pero por el estado del comite
+     * @param idConvocatoria
+     * @param idsEstadosComite
+     * @return
+     */
+    List<PropuestaResolucionDTO> listaPropuestaResolucionComite(
+            Integer idConvocatoria, List<Integer> idsEstadosComite);
+
+    /**
+     * Recupera exluyendo estados indicados
+     * @param idConvocatoria
+     * @param idsEstadosExcluir
+     * @return
+     */
+    List<PropuestaResolucionDTO> listaPropuestaResolucionExcluyendoEstados(
+            Integer idConvocatoria, List<Integer> idsEstadosExcluir);
+    
+    /**
+     * 
+     * @param idsExpediente
+     * @return
+     */
+    public Map<Integer, Double> obtenerAyudaConcedidaPorExpedientes(List<Integer> idsExpediente) ;
+
 
 }

@@ -133,71 +133,12 @@
 <!--                 </atlasp:columnaListaPaginada> -->
                 
             </atlasp:listaPaginada>
-            
-            <h:outputText styleClass="tituloFormulario"
-                value="#{bundle['resolucion.pendiente.propuesta.resolucion.reserva.provisional']}" />
-            
-            <atlasp:listaPaginada id="listaPendientePropuestaResoluciónReservaProvisional"
-                listAndCountMethod="#{resolucionConvBean.obtenerReservaProvisional}"
-                sortMode="single" reflow="true" export="true" pijama="true"
-                exportTitle="#{bundle['resolucion.pendiente.propuesta.resolucion.reserva.titulo']}"
-                exportFile="#{bundle['resolucion.pendiente.propuesta.resolucion.reserva.fichero']}">
-                
-                <atlasp:columnaListaPaginada
-                    label="#{bundle['resolucion.exclusion.desistimiento.linea']}"
-                    field="linea" filtrable="false" exportable="true">
-                    <ui:define name="value">
-                        <h:outputText value="#{item.linea}" />
-                    </ui:define>
-                </atlasp:columnaListaPaginada>
-        
-                <atlasp:columnaListaPaginada
-                    label="#{bundle['resolucion.exclusion.desistimiento.nombre.empresa']}"
-                    field="nombreEmpresa" filtrable="false" exportable="true">
-                    <ui:define name="value">
-                        <h:outputText value="#{item.nombreEmpresa}" />
-                    </ui:define>
-                </atlasp:columnaListaPaginada>
-        
-                <atlasp:columnaListaPaginada
-                    label="#{bundle['resolucion.exclusion.desistimiento.expediente']}"
-                    field="numeroExpediente" filtrable="false" exportable="true">
-                    <ui:define name="value">
-                        <h:outputText value="#{item.numeroExpediente}" />
-                    </ui:define>
-                </atlasp:columnaListaPaginada>
-        
-                <atlasp:columnaListaPaginada
-                    label="#{bundle['resolucion.exclusion.desistimiento.estado.expediente']}"
-                    field="estadoExpediente" filtrable="false" exportable="true">
-                    <ui:define name="value">
-                        <h:outputText value="#{item.estadoExpediente}" />
-                    </ui:define>
-                </atlasp:columnaListaPaginada>
-        
-                <atlasp:columnaListaPaginada
-                    label="#{bundle['resolucion.exclusion.desistimiento.nif']}"
-                    field="nif" filtrable="false" exportable="true">
-                    <ui:define name="value">
-                        <h:outputText value="#{item.nif}" />
-                    </ui:define>
-                </atlasp:columnaListaPaginada>
-        
-<!--                 <atlasp:columnaListaPaginada -->
-<!--                     label="#{bundle['resolucion.exclusion.desistimiento.codigo.motivo']}" -->
-<!--                     field="codigoMotivo" filtrable="false" exportable="true"> -->
-<!--                     <ui:define name="value"> -->
-<!--                         <h:outputText value="#{item.codigoMotivo}" /> -->
-<!--                     </ui:define> -->
-<!--                 </atlasp:columnaListaPaginada> -->
-                
-            </atlasp:listaPaginada>
-            
-            <h:panelGroup id="botoneraPropuestaResolucionProvisional" layout="block">
+
+            <h:panelGroup id="botoneraPropuestaResolucionProvisional"
+                layout="block">
 
                 <!-- [BOTÓN 1: SUBIR] Variante ACTIVA -->
-                <atlasp:button id="btnSubirResolucionProv"
-                    ajax="true"
+                <atlasp:button id="btnSubirResolucionProv" ajax="true"
                     action="#{resolucionConvBean.subirPropuestaResolucionProvisionalDialog}"
                     value="#{bundle['solapa.resol.boton.subir.resol.provisional']}"
                     alt="#{bundle['solapa.resol.boton.subir.resol.provisional']}"
@@ -205,7 +146,7 @@
                     icon="fa fa-upload" tipoBoton="btn-primary"
                     rendered="#{resolucionConvBean.habilitarBotonSubirResolucionProvisional(convocatoriasBean.modoConsulta)}">
                 </atlasp:button>
-            
+
                 <!-- [BOTÓN 1: SUBIR] Variante DESHABILITADA (En gris) -->
                 <atlasp:button id="btnSubirResolucionProvDisabled"
                     type="button"
@@ -216,10 +157,10 @@
                     disabled="true"
                     rendered="#{!resolucionConvBean.habilitarBotonSubirResolucionProvisional(convocatoriasBean.modoConsulta)}">
                 </atlasp:button>
-            
+
                 <!-- [BOTÓN 2: DESCARGAR] Variante ACTIVA -->
                 <atlasp:button id="btnDescargarResolucionProv"
-                    ajax="false" 
+                    ajax="false"
                     action="#{resolucionConvBean.descargarFicheroProvisional}"
                     value="#{bundle['solapa.resol.boton.bajar.resol.provisional']}"
                     alt="#{bundle['solapa.resol.boton.bajar.resol.provisional']}"
@@ -227,7 +168,7 @@
                     icon="fa fa-download" tipoBoton="btn-primary"
                     rendered="#{resolucionConvBean.habilitarDescargarPropuestaProv()}">
                 </atlasp:button>
-            
+
                 <!-- [BOTÓN 2: DESCARGAR] Variante DESHABILITADA (En gris) -->
                 <atlasp:button id="btnDescargarResolucionProvDisabled"
                     type="button"
@@ -238,11 +179,11 @@
                     disabled="true"
                     rendered="#{!resolucionConvBean.habilitarDescargarPropuestaProv()}">
                 </atlasp:button>
-            
+
                 <!-- [BOTÓN 3: ENVIAR A PORTAFIRMAS] Variante ACTIVA -->
                 <atlasp:button id="botonEnviarResolucionProvPortafirmas"
                     ajax="true" process="@form"
-                    update="botoneraPropuestaResolucionProvisional :convocatoriaForm:convocatoriaFormMessages"
+                    update="panelTipoPropuestaResolucionProvisional :convocatoriaForm:convocatoriaFormMessages"
                     action="#{resolucionConvBean.enviarPropuestaProvPortafirmas}"
                     value="#{bundle['boton.enviar.portafirma']}"
                     alt="#{bundle['boton.enviar.portafirma']}"
@@ -250,22 +191,23 @@
                     icon="fas fa-paper-plane" tipoBoton="btn-warning"
                     onclick="atlas.ui.Loading.showLoad('appLoading')"
                     oncomplete="atlas.ui.Loading.hideLoad('appLoading')"
-                    rendered="#{resolucionConvBean.habilitarEnviarColaPortafirmasProvisional(convocatoriasBean.modoConsulta) and !resolucionConvBean.bloquearBotonPorEnvioExistentePtfr()}">
+                    rendered="#{resolucionConvBean.habilitarEnviarPropuestaProvPortafirmas(convocatoriasBean.modoConsulta)}">
                 </atlasp:button>
-            
+
                 <!-- [BOTÓN 3: ENVIAR A PORTAFIRMAS] Variante DESHABILITADA (En gris) -->
-                <atlasp:button id="botonEnviarResolucionProvPortafirmasDisabled"
+                <atlasp:button
+                    id="botonEnviarResolucionProvPortafirmasDisabled"
                     type="button"
                     value="#{bundle['boton.enviar.portafirma']}"
                     alt="#{bundle['boton.enviar.portafirma']}"
                     title="#{bundle['boton.enviar.portafirma']}"
                     icon="fas fa-paper-plane" tipoBoton="btn-warning"
                     disabled="true"
-                    rendered="#{!resolucionConvBean.habilitarEnviarColaPortafirmasProvisional(convocatoriasBean.modoConsulta) or resolucionConvBean.bloquearBotonPorEnvioExistentePtfr()}">
+                    rendered="#{!resolucionConvBean.habilitarEnviarPropuestaProvPortafirmas(convocatoriasBean.modoConsulta)}">
                 </atlasp:button>
-            
+
             </h:panelGroup>
-        
+
         </h:panelGroup>
         
         <p:dialog id="dialogSubirPropuestaResolucionProvisional"
@@ -302,14 +244,13 @@
                         <!-- Llama a cargarFicheroResolucionProvisional -->
                         <atlasp:button
                             actionListener="#{resolucionConvBean.cargarFicheroResolucionProvisional}"
-                            ajax="true" process="@form" 
+                            ajax="false"
                             value="#{bundle['popup.guardar']}"
-                            alt="#{bundle['popup.guardar']}" title="#{bundle['popup.guardar']}"
+                            alt="#{bundle['popup.guardar']}"
+                            title="#{bundle['popup.guardar']}"
                             icon="fas fa-save" tipoBoton="btn-success"
-                            update="botoneraPropuestaResolucionProvisional :convocatoriaForm:convocatoriaFormMessages fmSubirResolucionProvisional"
-                            onclick="atlas.ui.Loading.showLoad('appLoading')"
-                            oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
-        
+                            onclick="atlas.ui.Loading.showLoad('appLoading')" />
+
                         <!-- Cierra el diálogo correspondiente -->
                         <atlasp:button value="#{bundle['popup.cerrar']}"
                             alt="#{bundle['popup.cerrar']}" title="#{bundle['popup.cerrar']}"
@@ -323,5 +264,7 @@
         </p:dialog>
     
     </p:outputPanel>
-    
-</ui:composition>    
+
+    <!-- VMM 30/11/26 Sonar SJ131: los estilos de panelTipoPropuestaResolucionProvisional estan en css/saii_tramitacion.css -->
+
+</ui:composition>

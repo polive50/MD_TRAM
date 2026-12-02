@@ -1391,7 +1391,9 @@ public class SolicitudServiceImpl extends BaseServiceImpl<Solicitud, Integer, So
                 "where dp.idDocumentoPtfr = doc.idDocumentoPtfr " +     
                 "and sol.idSolicitud in (:idsSolicitudes) " + // El nombre del parámetro debe coincidir con lo que use "obtenerConteoAgregadoSolicitudes"
                 "and sol.fcBajaFila is null and exp.fcBajaFila is null and doc.fcBajaFila is null " +
-                "and exp.estadoRevAdmin.idValor = :estadoFiltroAlerta " + 
+                // VMM 25/11/26 MD-3279: tras vencer el plazo el batch pasa la revision a "Pendiente revision subsanacion",
+                // asi que tambien se cuenta el documento en estado "Plazo de subsanacion vencido" (118)
+                "and (exp.estadoRevAdmin.idValor = :estadoFiltroAlerta or doc.estado.nmConstante = " + Constantes.EstadoDocumento.PLAZO_SUBSANACION_VENCIDO + ") " +
                 "and (sol.estado.idValor = :estadoSolIniciada or exp.estado.idValor not in (:estadosExtra)) " +
                 "and dp.fcFinPlazoSubsanacion is not null " +
                 "and dp.fcFinPlazoSubsanacion < current_date() " +
@@ -1407,7 +1409,9 @@ public class SolicitudServiceImpl extends BaseServiceImpl<Solicitud, Integer, So
                 "inner join exp.lstExpedienteReq er " +
                 "where sol.idSolicitud in (:idsSolicitudes) " +
                 "and sol.fcBajaFila is null and exp.fcBajaFila is null " +
-                "and exp.estadoRevRequi.idValor = :estadoFiltroAlerta " + 
+                // VMM 25/11/26 MD-3279: tras vencer el plazo el batch pasa la revision a "Pendiente revision subsanacion",
+                // asi que tambien se cuenta el documento en estado "Plazo de subsanacion vencido" (118)
+                "and (exp.estadoRevRequi.idValor = :estadoFiltroAlerta or exists (select dv.idExpedienteDoc from ExpedienteDoc dv where dv.idExpedienteDoc = er.idExpedienteDoc and dv.fcBajaFila is null and dv.estado.nmConstante = " + Constantes.EstadoDocumento.PLAZO_SUBSANACION_VENCIDO + ")) " +
                 "and (sol.estado.idValor = :estadoSolIniciada or exp.estado.idValor not in (:estadosExtra)) " +
                 "and er.documentoPtfr.fcFinPlazoSubsanacion is not null " +
                 "and er.documentoPtfr.fcFinPlazoSubsanacion < current_date() " +

@@ -742,6 +742,32 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
         return this.convocatoriaDTO;
     }
 
+    /**
+     * VMM 24/11/26 MD-3284: perfiles que en la documentacion solo consultan: el auditor (ROLE_5) y el
+     * gestor externo (ROLE_6) que en la convocatoria es gestor cientifico tecnico (JCT, tipo tramite 2).
+     *
+     * @return true si no puede subir, agregar, requerir ni guardar observaciones internas
+     */
+    public boolean isPerfilSoloConsultaDocumentos() {
+        if (Boolean.TRUE.equals(this.infoUsuarioBean.getRolAuditor())) {
+            return true;
+        }
+        if (!Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno()) || this.idConvocatoria == null) {
+            return false;
+        }
+        try {
+            ConvocatoriaDTO conv = this.obtenerConvocatoriaCacheada();
+            if (conv == null) {
+                return false;
+            }
+            this.comprobarGestoresExcep(conv);
+            return conv.isEsGestorJCT();
+        } catch (ServiceException e) {
+            log.error(e.getMessage(), e);
+            return false;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public AtlasListAndCount<ExpedienteDocDTO> obtenerListaDocumentoExpediente(int index,
             int pageSize, Object ordenacion, Object filter) {
@@ -776,7 +802,10 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
                 //sirve para en enviar a la cola y para el borrador
                 activarBotonDesistir = habilitarBotonEnviarDesistirPortafirmas(this.isModoConsulta(), this.expedienteBean.getConvocatoriaDTO().getIdEstado().getIdValor());
 
-                mostrarBotonDocumento = mostrarBotonAgregarDocumentoExterno(this.isModoConsulta());
+                // VMM 23/11/26 MD-3284: el auditor no ve Agregar ni Nuevo Doc. a Requerir
+                // VMM 24/11/26 MD-3284: tampoco el gestor externo cientifico tecnico
+                mostrarBotonDocumento = mostrarBotonAgregarDocumentoExterno(this.isModoConsulta())
+                        && !this.isPerfilSoloConsultaDocumentos();
                 activarBotonDocumento = deshabilitarBotonAgregarDocumentoExterno(this.isModoConsulta());
 
             }
@@ -803,6 +832,7 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
         lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO));
         lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION));
         lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ALEGACIONES));
+        lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA));
 
         filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_SOLICITUD_IDSOLICITUD,
                 expediente.getSolicitud().getIdSolicitud(), Operador.EQUALS));
@@ -1057,6 +1087,10 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
      *
      */
     public void nuevoExpedienteDocDialog() {
+        // VMM 23/11/26 MD-3284: el auditor no puede agregar documentos (24/11/26: ni el gestor externo cientifico tecnico)
+        if (this.isPerfilSoloConsultaDocumentos()) {
+            return;
+        }
         this.formularioDocExternoDTO = new ExpedienteDocDTO();
         PrimefacesUtils.mostrarPopupPF("dialogNuevoExpedienteDocBIS");
     }
@@ -1163,6 +1197,10 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
      *
      */
     public void subirExpedienteDocDialog(ExpedienteDocDTO documento) {
+        // VMM 23/11/26 MD-3284: el auditor no puede subir documentos aunque le llegue la peticion (24/11/26: ni el gestor externo cientifico tecnico)
+        if (this.isPerfilSoloConsultaDocumentos()) {
+            return;
+        }
         this.formularioDocExternoSubirDTO = documento;
         //VMM 06/02/26 MD-2449: cuando se sube otra version del doc poner la fecha y el EREG vacios
         //VMM 22/01/2026 MD-2278: formateamos el codigo EREG en caso de tenerlo para que luego lo valide bien al subir doc
@@ -1190,6 +1228,10 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
      *
      */
     public void nuevoExpedienteDocRequerirDialog() {
+        // VMM 23/11/26 MD-3284: el auditor no puede dar de alta documentos a requerir (24/11/26: ni el gestor externo cientifico tecnico)
+        if (this.isPerfilSoloConsultaDocumentos()) {
+            return;
+        }
         this.formularioDocExternoReqDTO = new ExpedienteDocDTO();
         PrimefacesUtils.mostrarPopupPF("dialogNuevoExpedienteDocRequerir");
     }
@@ -3218,7 +3260,7 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
 
             if (Boolean.TRUE.equals(existeNoCumple) && expedienteDTO.getEstadoRevRequiDTO()
                     .getIdValor().equals(utilConstantes.getGlobalCatalogosValores()
-                            .get(Constantes.EstadoExpediente.PENDIENTE_REQUERIMIENTO))) {
+                            .get(Constantes.EstadoExpediente.PENDIENTE_REVISION_SUBSANACION_REQUISITOS))) {
                 AtlasMessageUtils.addWarnMessageFromBundle(
                         ConstantesWeb.Mensajes.REVISION_REQUISITOS_FALTA_CREAR_DOCUMENTO_SUBSANACION_REQUISITOS);
             } else if (utilConstantes.getGlobalCatalogosValores()
@@ -3595,13 +3637,144 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
      * @return
      * @throws ServiceException 
      */
+//    public boolean habilitarBotonFinalizarRevision(Boolean esModoConsulta,
+//            Integer idEstadoConvocatoria) throws ServiceException {
+//        Boolean habilitar = Boolean.FALSE;
+//        AtlasListAndCount<ExpedienteDocDTO> listado = new AtlasListAndCount<>();
+//
+//        if (Objects.isNull(this.listadoDocumentosCompleto)) {
+//            listado  = busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
+//            this.listadoDocumentosCompleto = listado.getResultados();
+//        }
+//
+//        if (this.listadoDocumentosCompleto != null && !this.listadoDocumentosCompleto.isEmpty()) {
+//
+//            ExpedienteDTO dto = this.expedienteBean.getExpedienteDTO();
+//
+//            ConvocatoriaDTO conv = this.obtenerConvocatoriaCacheada();
+//            this.comprobarGestoresExcep(conv);
+//
+//            //VMM 05/06/25 MD-1629: ponemos como pageSize -1 para que coja todos los documentos de la lista y no solo los 10 primeros
+//    //        AtlasListAndCount<ExpedienteDocDTO> listadoAtlas = this.listadoDocumentosCompleto; // busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
+//
+//            List<ExpedienteDocDTO> lstExpDoc =  this.listadoDocumentosCompleto;
+//
+//            // Quitamos los registros de baja
+//            lstExpDoc = lstExpDoc.stream().filter(x -> x.getFcBajaFila() == null).collect(Collectors.toList());
+//    
+//            // Obtenemos la lista de documentos asociados a los requerimientos
+//            List<Integer> lstDocReq = dto.getLstExpedienteReqDTO().stream()
+//                    .map(ExpedienteReqDTO::getIdExpedienteDoc).filter(Objects::nonNull)
+//                    .collect(Collectors.toList());
+//    
+//            // Quitamos los registros documentos asociado a los requerimientos
+//            lstExpDoc = lstExpDoc.stream().filter(x -> !lstDocReq.contains(x.getIdExpedienteDoc()))
+//                    .collect(Collectors.toList());
+//    
+//            // Quitamos los  documentos que no sean de tipo tramite presentacion de solicitud 400
+//            Integer idPres = utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION);
+//            Integer idReqSubAdm = utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA);
+//            Integer idReqSubReq = utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO);
+//            lstExpDoc = lstExpDoc.stream()
+//                    .filter(x -> (x.getTramiteDTO().getIdValor() != null
+//                    && (x.getTramiteDTO().getIdValor().equals(idPres)
+//                            || x.getTramiteDTO().getIdValor().equals(idReqSubAdm)
+//                            || x.getTramiteDTO().getIdValor().equals(idReqSubReq))))
+//                    .collect(Collectors.toList());
+//            
+//            // POM 16/08/24 MD-547: incluir estado Sin subir (no puede llegar a este punto un Sin Subir con Obligatoriedad = 'S')
+//            // Validamos si todos los documentos administrativos fueron calificados
+//            // como Revisión OK 
+//            Integer idRevOk = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.REVISION_OK);
+//            Integer idSinSub = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.SIN_SUBIR);
+//            //MD-2866: Error al consultar las solicitudes iniciadas
+//            Boolean pendienteRevisadoOk = lstExpDoc.stream().allMatch(
+//                    f -> f.getEstadoDTO() != null && f.getEstadoDTO().getIdValor() != null &&
+//                         (idRevOk.equals(f.getEstadoDTO().getIdValor()) ||
+//                          (idSinSub.equals(f.getEstadoDTO().getIdValor()) &&
+//                           ( (f.getBloqueComponenteDTO() != null && !Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio())) ||
+//                             (f.getBloqueComponenteDTO() != null && Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio()) 
+//                             && "S".equals(f.getItAutoriza()) ) || (f.getBloqueComponenteDTO() == null)
+//                           )
+//                          )
+//                         )
+//                );
+//            
+//            lstExpDoc =  this.listadoDocumentosCompleto;
+//
+//            //MD-1979. Incluimos validación de requisitos para activar el botón
+//         // Quitamos los registros de baja
+//            lstExpDoc = lstExpDoc.stream().filter(x -> x.getFcBajaFila() == null).collect(Collectors.toList());
+//            
+//         // Obtenemos la lista de documentos asociados a los requerimientos
+//            List<Integer> lstDocRequi = dto.getLstExpedienteReqDTO().stream()
+//                    .map(ExpedienteReqDTO::getIdExpedienteDoc).filter(Objects::nonNull)
+//                    .collect(Collectors.toList());
+//            
+//         // Dejamos solo los registros documentos asociado a los requerimientos
+//            lstExpDoc = lstExpDoc.stream().filter(x -> lstDocRequi.contains(x.getIdExpedienteDoc()))
+//                    .collect(Collectors.toList());
+//            
+//            Integer idReqSub = utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.EstadoDocumento.REQUIERE_SUBSANACION);
+//            Integer idColaNotificaciones = utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.EstadoDocumento.ENVIO_COLA_NOTIFICACIONES);
+//            Integer idRequiereSubsanacionNotificado = utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.EstadoDocumento.REQUIERE_SUBSANACION_NOTIFICADO);
+//            Integer idEnviadoPortafirmas = utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.EstadoDocumento.ENVIADO_A_PTFR);
+//            Integer pendienteRevisionSubsanacion = utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.EstadoDocumento.PENDIENTE_REVISION_SUBSANACION);
+//            Integer revisionSubsanacionKO = utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.EstadoDocumento.REVISION_KO);
+//            // VMM 16/11/26 MD-3232: un documento de requisito con el plazo de subsanacion vencido tampoco permite finalizar
+//            // la revision (antes no estaba en la lista y el boton quedaba activo, p.ej. PYMES26L3/SAL-GL-298)
+//            Integer plazoSubsanacionVencido = utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.EstadoDocumento.PLAZO_SUBSANACION_VENCIDO);
+//            Boolean requiereSubsanacionReq = Boolean.FALSE;
+//            if (lstExpDoc.stream()
+//                    .anyMatch(f -> (idReqSub.equals(f.getEstadoDTO().getIdValor())
+//                            || idColaNotificaciones.equals(f.getEstadoDTO().getIdValor())
+//                            || idRequiereSubsanacionNotificado.equals(f.getEstadoDTO().getIdValor())
+//                            || idEnviadoPortafirmas.equals(f.getEstadoDTO().getIdValor())
+//                            || pendienteRevisionSubsanacion.equals(f.getEstadoDTO().getIdValor())
+//                            || revisionSubsanacionKO.equals(f.getEstadoDTO().getIdValor())
+//                            || plazoSubsanacionVencido.equals(f.getEstadoDTO().getIdValor())))) {
+//                requiereSubsanacionReq = Boolean.TRUE;
+//            }
+//    
+//            // Lista de estados finales donde no se permite finalizar revisión
+//            List<Integer> lstEstadoExpInter = new ArrayList<>();
+//            lstEstadoExpInter.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.REVISION_OK));
+//    
+//            List<Integer> lstEstadoExp = new ArrayList<>();
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO));
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDO));
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL));
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL));
+//            // Rechazada por la entidad solicitante: solo modo consulta, no se permite finalizar revisión
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.RECHAZADO_DEFINITIVO));
+//
+//            if (Boolean.FALSE.equals(esModoConsulta)
+//                    && !utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoConvocatoria.RESUELTA).equals(idEstadoConvocatoria)
+//                    && !lstEstadoExpInter.contains(dto.getEstadoRevAdminDTO().getIdValor())
+//                    && Boolean.TRUE.equals(pendienteRevisadoOk)
+//                    && !lstEstadoExp.contains(dto.getEstadoDTO().getIdValor())
+//                    && !conv.isEsGestorJCT()
+//                    && Boolean.FALSE.equals(requiereSubsanacionReq)) {
+//                habilitar = Boolean.TRUE;
+//            }
+//        }
+//        return habilitar;
+//    }
+    
     public boolean habilitarBotonFinalizarRevision(Boolean esModoConsulta,
             Integer idEstadoConvocatoria) throws ServiceException {
         Boolean habilitar = Boolean.FALSE;
         AtlasListAndCount<ExpedienteDocDTO> listado = new AtlasListAndCount<>();
 
         if (Objects.isNull(this.listadoDocumentosCompleto)) {
-            listado  = busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
+            listado = busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
             this.listadoDocumentosCompleto = listado.getResultados();
         }
 
@@ -3612,24 +3785,21 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
             ConvocatoriaDTO conv = this.obtenerConvocatoriaCacheada();
             this.comprobarGestoresExcep(conv);
 
-            //VMM 05/06/25 MD-1629: ponemos como pageSize -1 para que coja todos los documentos de la lista y no solo los 10 primeros
-    //        AtlasListAndCount<ExpedienteDocDTO> listadoAtlas = this.listadoDocumentosCompleto; // busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
-
-            List<ExpedienteDocDTO> lstExpDoc =  this.listadoDocumentosCompleto;
+            List<ExpedienteDocDTO> lstExpDoc = this.listadoDocumentosCompleto;
 
             // Quitamos los registros de baja
             lstExpDoc = lstExpDoc.stream().filter(x -> x.getFcBajaFila() == null).collect(Collectors.toList());
-    
+
             // Obtenemos la lista de documentos asociados a los requerimientos
             List<Integer> lstDocReq = dto.getLstExpedienteReqDTO().stream()
                     .map(ExpedienteReqDTO::getIdExpedienteDoc).filter(Objects::nonNull)
                     .collect(Collectors.toList());
-    
+
             // Quitamos los registros documentos asociado a los requerimientos
             lstExpDoc = lstExpDoc.stream().filter(x -> !lstDocReq.contains(x.getIdExpedienteDoc()))
                     .collect(Collectors.toList());
-    
-            // Quitamos los  documentos que no sean de tipo tramite presentacion de solicitud 400
+
+            // Quitamos los documentos que no sean de tipo tramite presentacion de solicitud 400
             Integer idPres = utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION);
             Integer idReqSubAdm = utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA);
             Integer idReqSubReq = utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO);
@@ -3639,40 +3809,43 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
                             || x.getTramiteDTO().getIdValor().equals(idReqSubAdm)
                             || x.getTramiteDTO().getIdValor().equals(idReqSubReq))))
                     .collect(Collectors.toList());
-            
+
             // POM 16/08/24 MD-547: incluir estado Sin subir (no puede llegar a este punto un Sin Subir con Obligatoriedad = 'S')
-            // Validamos si todos los documentos administrativos fueron calificados
-            // como Revisión OK 
+            // Validamos si todos los documentos administrativos fueron calificados como Revisión OK (o KO no obligatorio)
             Integer idRevOk = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.REVISION_OK);
             Integer idSinSub = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.SIN_SUBIR);
-            //MD-2866: Error al consultar las solicitudes iniciadas
+            Integer revisionSubsanacionKO = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.REVISION_KO);
+
+            // MD-2866: Error al consultar las solicitudes iniciadas
+            // Nueva validación: permitir REVISION_KO si el documento NO es obligatorio
             Boolean pendienteRevisadoOk = lstExpDoc.stream().allMatch(
                     f -> f.getEstadoDTO() != null && f.getEstadoDTO().getIdValor() != null &&
-                         (idRevOk.equals(f.getEstadoDTO().getIdValor()) ||
-                          (idSinSub.equals(f.getEstadoDTO().getIdValor()) &&
-                           ( (f.getBloqueComponenteDTO() != null && !Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio())) ||
-                             (f.getBloqueComponenteDTO() != null && Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio()) 
-                             && "S".equals(f.getItAutoriza()) ) || (f.getBloqueComponenteDTO() == null)
-                           )
-                          )
+                         (idRevOk.equals(f.getEstadoDTO().getIdValor())
+                          || (idSinSub.equals(f.getEstadoDTO().getIdValor()) &&
+                              ((f.getBloqueComponenteDTO() != null && !Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio()))
+                               || (f.getBloqueComponenteDTO() != null && Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio())
+                                   && "S".equals(f.getItAutoriza()))
+                               || (f.getBloqueComponenteDTO() == null)))
+                          || (revisionSubsanacionKO.equals(f.getEstadoDTO().getIdValor()) &&
+                              (f.getBloqueComponenteDTO() == null || !Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio())))
                          )
                 );
-            
-            lstExpDoc =  this.listadoDocumentosCompleto;
 
-            //MD-1979. Incluimos validación de requisitos para activar el botón
-         // Quitamos los registros de baja
+            lstExpDoc = this.listadoDocumentosCompleto;
+
+            // MD-1979. Incluimos validación de requisitos para activar el botón
+            // Quitamos los registros de baja
             lstExpDoc = lstExpDoc.stream().filter(x -> x.getFcBajaFila() == null).collect(Collectors.toList());
-            
-         // Obtenemos la lista de documentos asociados a los requerimientos
+
+            // Obtenemos la lista de documentos asociados a los requerimientos
             List<Integer> lstDocRequi = dto.getLstExpedienteReqDTO().stream()
                     .map(ExpedienteReqDTO::getIdExpedienteDoc).filter(Objects::nonNull)
                     .collect(Collectors.toList());
-            
-         // Dejamos solo los registros documentos asociado a los requerimientos
+
+            // Dejamos solo los registros documentos asociado a los requerimientos
             lstExpDoc = lstExpDoc.stream().filter(x -> lstDocRequi.contains(x.getIdExpedienteDoc()))
                     .collect(Collectors.toList());
-            
+
             Integer idReqSub = utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.EstadoDocumento.REQUIERE_SUBSANACION);
             Integer idColaNotificaciones = utilConstantes.getGlobalCatalogosValores()
@@ -3683,8 +3856,11 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
                     .get(Constantes.EstadoDocumento.ENVIADO_A_PTFR);
             Integer pendienteRevisionSubsanacion = utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.EstadoDocumento.PENDIENTE_REVISION_SUBSANACION);
-            Integer revisionSubsanacionKO = utilConstantes.getGlobalCatalogosValores()
-                    .get(Constantes.EstadoDocumento.REVISION_KO);
+            // VMM 16/11/26 MD-3232: un documento de requisito con el plazo de subsanacion vencido tampoco permite finalizar
+            // la revision (antes no estaba en la lista y el boton quedaba activo, p.ej. PYMES26L3/SAL-GL-298)
+            Integer plazoSubsanacionVencido = utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoDocumento.PLAZO_SUBSANACION_VENCIDO);
+
             Boolean requiereSubsanacionReq = Boolean.FALSE;
             if (lstExpDoc.stream()
                     .anyMatch(f -> (idReqSub.equals(f.getEstadoDTO().getIdValor())
@@ -3692,14 +3868,18 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
                             || idRequiereSubsanacionNotificado.equals(f.getEstadoDTO().getIdValor())
                             || idEnviadoPortafirmas.equals(f.getEstadoDTO().getIdValor())
                             || pendienteRevisionSubsanacion.equals(f.getEstadoDTO().getIdValor())
-                            || revisionSubsanacionKO.equals(f.getEstadoDTO().getIdValor())))) {
+                            // Solo bloquea por REVISION_KO si el documento de requisito SÍ es obligatorio
+                            || (revisionSubsanacionKO.equals(f.getEstadoDTO().getIdValor())
+                                && f.getBloqueComponenteDTO() != null
+                                && Boolean.TRUE.equals(f.getBloqueComponenteDTO().getItObligatorio()))
+                            || plazoSubsanacionVencido.equals(f.getEstadoDTO().getIdValor())))) {
                 requiereSubsanacionReq = Boolean.TRUE;
             }
-    
+
             // Lista de estados finales donde no se permite finalizar revisión
             List<Integer> lstEstadoExpInter = new ArrayList<>();
             lstEstadoExpInter.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.REVISION_OK));
-    
+
             List<Integer> lstEstadoExp = new ArrayList<>();
             lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO));
             lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDO));
@@ -3720,6 +3900,7 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
         }
         return habilitar;
     }
+    
     
     /**
      * Metodo para validar si se habilita el boton de enviar a portafirmas
@@ -3848,13 +4029,114 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
      * @return
      * @throws ServiceException 
      */
+//    public boolean habilitarBotonEnviarDesistirPortafirmas(Boolean esModoConsulta,
+//            Integer idEstadoConvocatoria) throws ServiceException {
+//        Boolean habilitar = Boolean.FALSE;
+//        AtlasListAndCount<ExpedienteDocDTO> listado = new AtlasListAndCount<>();
+//
+//        if (Objects.isNull(this.listadoDocumentosCompleto)) {
+//            listado  = busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
+//            this.listadoDocumentosCompleto = listado.getResultados();
+//        }
+//
+//        if (this.listadoDocumentosCompleto != null && !this.listadoDocumentosCompleto.isEmpty()) {
+//
+//            ExpedienteDTO dto = this.expedienteBean.getExpedienteDTO();
+//
+//            ConvocatoriaDTO conv = this.obtenerConvocatoriaCacheada();
+//            this.comprobarGestoresExcep(conv);
+//
+//            // actualizamos la validacion
+//            this.calcularExisteEnvioPortafirmas(dto);
+//
+//            //VMM 05/06/25 MD-1629: ponemos como pageSize -1 para que coja todos los documentos de la lista y no solo los 10 primeros
+//            //AtlasListAndCount<ExpedienteDocDTO> listadoAtlas = this.listadoDocumentosCompleto; //busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
+//
+//            List<ExpedienteDocDTO> lstExpDoc =  this.listadoDocumentosCompleto;
+//
+//            // Quitamos los registros de baja
+//            lstExpDoc = lstExpDoc.stream().filter(x -> x.getFcBajaFila() == null).collect(Collectors.toList());
+//    
+//            // Obtenemos la lista de documentos asociados a los requerimientos
+//            List<Integer> lstDocReq = dto.getLstExpedienteReqDTO().stream()
+//                    .map(ExpedienteReqDTO::getIdExpedienteDoc).filter(Objects::nonNull)
+//                    .collect(Collectors.toList());
+//    
+//            // Quitamos los registros documentos asociado a los requerimientos
+//            lstExpDoc = lstExpDoc.stream().filter(x -> !lstDocReq.contains(x.getIdExpedienteDoc()))
+//                    .collect(Collectors.toList());
+//    
+//            // Lista de estados finales donde no se permite enviar a portafirmas
+//            List<Integer> lstEstadoExpInter = new ArrayList<>();
+//            lstEstadoExpInter.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.REVISION_OK));
+//    
+//            List<Integer> lstEstadoExp = new ArrayList<>();
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO));
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDO));
+//            // Rechazada por la entidad solicitante: solo modo consulta, no se permite enviar a portafirmas desistimiento
+//            lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.RECHAZADO_DEFINITIVO));
+//
+//            // Validamos si hay documentos pendientes de revision
+//            Integer idPenRev = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.PENDIENTE_REVISION);
+//            Boolean existenPendientesRevision = lstExpDoc.stream()
+//                    .anyMatch(f -> idPenRev.equals(f.getEstadoDTO().getIdValor()));
+//            
+//            Boolean existeDesistimientoEnviado = this.documentoPtfrService
+//                    .consultarDocumentoPortafirmaPorTramite(dto.getIdExpediente(),
+//                            utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.DESISTIMIENTO));
+//            
+//            // MD-2147 está en estado escluido provisional la rev req
+//            Boolean excluidoProvisionalEnviado = this.expedienteBean.getExpedienteDTO()
+//                    .getEstadoRevRequiDTO().getIdValor()
+//                    .equals(utilConstantes.getGlobalCatalogosValores()
+//                            .get(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL));
+//            
+//            // MD-2148 determinamos si se encuantra en desistido provisional el estado de la rev admin
+//            Boolean desisitidoProvisonalEnviado = this.expedienteBean.getExpedienteDTO()
+//                    .getEstadoRevAdminDTO().getIdValor()
+//                    .equals(utilConstantes.getGlobalCatalogosValores()
+//                            .get(Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL));
+//            
+//            // MD-2484 Incluimos el método que consulta si existe desistimiento en PTFR y/o exclusion en PTFR
+//            List<Integer> tramites = new ArrayList<>();
+//            tramites.add(utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.Tramite.RESOLUCION_DESISTIMIENTO_PROVISIONAL));
+//            tramites.add(utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL));
+//            Boolean existeDesistimientoExclusionProvisionalEnviado = this.documentoPtfrService
+//                    .consultarDocumentoPortafirmaPorTramites(dto.getIdExpediente(), tramites);
+//    
+//            if (Boolean.FALSE.equals(esModoConsulta)
+//                    && !utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoConvocatoria.RESUELTA).equals(idEstadoConvocatoria)
+//                    && Boolean.FALSE.equals(this.existeEnvioPtfrDesistidoEnProceso)
+//                    && Boolean.FALSE.equals(this.existeEnvioPtfrDesistidoFirmado)
+//                    && !lstEstadoExpInter.contains(dto.getEstadoRevAdminDTO().getIdValor())
+//                    && !lstEstadoExp.contains(dto.getEstadoDTO().getIdValor())
+//                    && Boolean.FALSE.equals(existenPendientesRevision)
+//                    && !conv.isEsGestorJCT()
+//                    && !conv.isEsGestorConcesion()
+//                    && Boolean.FALSE.equals(existeDesistimientoEnviado)
+//                    && Boolean.FALSE.equals(excluidoProvisionalEnviado) // MD-2147 incluir condicion desisitido provisional
+//                    && Boolean.FALSE.equals(desisitidoProvisonalEnviado) // MD-2148 incluimos la condicion desisitido provisional
+//                    // VMM 29/10/26 MD-3195: si ya esta en propuesta de resolucion de exclusion o desistimiento definitivo no se puede volver a enviar
+//                    && !utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_EXCLUSION_DEFINITIVO).equals(dto.getEstadoRevRequiDTO().getIdValor())
+//                    && !utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DESISTIMIENTO_DEFINITIVO).equals(dto.getEstadoRevAdminDTO().getIdValor())
+//                    && Boolean.FALSE.equals(existeDesistimientoExclusionProvisionalEnviado) // MD-2484 Incluimos el método que consulta si existe desistimiento y/o exclusion en PTFR
+//                    && Boolean.FALSE.equals(this.infoUsuarioBean.getRolGestorExterno()) //MD-2958 incluimos que no puedan acceder a estas acciones los gestores ext
+//                    ) { 
+//                habilitar = Boolean.TRUE;
+//            }
+//        }
+//        return habilitar;
+//    }
+    
     public boolean habilitarBotonEnviarDesistirPortafirmas(Boolean esModoConsulta,
             Integer idEstadoConvocatoria) throws ServiceException {
         Boolean habilitar = Boolean.FALSE;
         AtlasListAndCount<ExpedienteDocDTO> listado = new AtlasListAndCount<>();
 
         if (Objects.isNull(this.listadoDocumentosCompleto)) {
-            listado  = busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
+            listado = busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
             this.listadoDocumentosCompleto = listado.getResultados();
         }
 
@@ -3868,27 +4150,32 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
             // actualizamos la validacion
             this.calcularExisteEnvioPortafirmas(dto);
 
-            //VMM 05/06/25 MD-1629: ponemos como pageSize -1 para que coja todos los documentos de la lista y no solo los 10 primeros
-            //AtlasListAndCount<ExpedienteDocDTO> listadoAtlas = this.listadoDocumentosCompleto; //busquedaDocumentosSolicitud(this.idExpediente, null, -1, 0);
-
-            List<ExpedienteDocDTO> lstExpDoc =  this.listadoDocumentosCompleto;
+            List<ExpedienteDocDTO> lstExpDoc = this.listadoDocumentosCompleto;
 
             // Quitamos los registros de baja
-            lstExpDoc = lstExpDoc.stream().filter(x -> x.getFcBajaFila() == null).collect(Collectors.toList());
-    
+            lstExpDoc = lstExpDoc.stream()
+                    .filter(x -> x.getFcBajaFila() == null)
+                    .collect(Collectors.toList());
+
+            // Comprobamos si hay algún documento activo en estado "Plazo subsanación vencido"
+            Integer idPlazoSubVencido = utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoDocumento.PLAZO_SUBSANACION_VENCIDO); // <-- Verifica el nombre exacto de la constante
+            Boolean existeDocPlazoSubsanacionVencido = lstExpDoc.stream()
+                    .anyMatch(f -> f.getEstadoDTO() != null && idPlazoSubVencido.equals(f.getEstadoDTO().getIdValor()));
+
             // Obtenemos la lista de documentos asociados a los requerimientos
             List<Integer> lstDocReq = dto.getLstExpedienteReqDTO().stream()
                     .map(ExpedienteReqDTO::getIdExpedienteDoc).filter(Objects::nonNull)
                     .collect(Collectors.toList());
-    
+
             // Quitamos los registros documentos asociado a los requerimientos
             lstExpDoc = lstExpDoc.stream().filter(x -> !lstDocReq.contains(x.getIdExpedienteDoc()))
                     .collect(Collectors.toList());
-    
+
             // Lista de estados finales donde no se permite enviar a portafirmas
             List<Integer> lstEstadoExpInter = new ArrayList<>();
             lstEstadoExpInter.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.REVISION_OK));
-    
+
             List<Integer> lstEstadoExp = new ArrayList<>();
             lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO));
             lstEstadoExp.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDO));
@@ -3899,23 +4186,23 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
             Integer idPenRev = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.PENDIENTE_REVISION);
             Boolean existenPendientesRevision = lstExpDoc.stream()
                     .anyMatch(f -> idPenRev.equals(f.getEstadoDTO().getIdValor()));
-            
+
             Boolean existeDesistimientoEnviado = this.documentoPtfrService
                     .consultarDocumentoPortafirmaPorTramite(dto.getIdExpediente(),
                             utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.DESISTIMIENTO));
-            
-            // MD-2147 está en estado escluido provisional la rev req
+
+            // MD-2147 está en estado excluido provisional la rev req
             Boolean excluidoProvisionalEnviado = this.expedienteBean.getExpedienteDTO()
                     .getEstadoRevRequiDTO().getIdValor()
                     .equals(utilConstantes.getGlobalCatalogosValores()
                             .get(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL));
-            
-            // MD-2148 determinamos si se encuantra en desistido provisional el estado de la rev admin
+
+            // MD-2148 determinamos si se encuentra en desistido provisional el estado de la rev admin
             Boolean desisitidoProvisonalEnviado = this.expedienteBean.getExpedienteDTO()
                     .getEstadoRevAdminDTO().getIdValor()
                     .equals(utilConstantes.getGlobalCatalogosValores()
                             .get(Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL));
-            
+
             // MD-2484 Incluimos el método que consulta si existe desistimiento en PTFR y/o exclusion en PTFR
             List<Integer> tramites = new ArrayList<>();
             tramites.add(utilConstantes.getGlobalCatalogosValores()
@@ -3924,25 +4211,29 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
                     .get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL));
             Boolean existeDesistimientoExclusionProvisionalEnviado = this.documentoPtfrService
                     .consultarDocumentoPortafirmaPorTramites(dto.getIdExpediente(), tramites);
-    
-            if (Boolean.FALSE.equals(esModoConsulta)
+
+            // 1. Bloqueos duros (permisos, modo consulta, convocatoria resuelta, ya desistido/excluido o ya enviado a PTFR)
+            boolean cumpleBloqueosGenerales = Boolean.FALSE.equals(esModoConsulta)
                     && !utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoConvocatoria.RESUELTA).equals(idEstadoConvocatoria)
                     && Boolean.FALSE.equals(this.existeEnvioPtfrDesistidoEnProceso)
                     && Boolean.FALSE.equals(this.existeEnvioPtfrDesistidoFirmado)
-                    && !lstEstadoExpInter.contains(dto.getEstadoRevAdminDTO().getIdValor())
                     && !lstEstadoExp.contains(dto.getEstadoDTO().getIdValor())
-                    && Boolean.FALSE.equals(existenPendientesRevision)
                     && !conv.isEsGestorJCT()
                     && !conv.isEsGestorConcesion()
                     && Boolean.FALSE.equals(existeDesistimientoEnviado)
-                    && Boolean.FALSE.equals(excluidoProvisionalEnviado) // MD-2147 incluir condicion desisitido provisional
-                    && Boolean.FALSE.equals(desisitidoProvisonalEnviado) // MD-2148 incluimos la condicion desisitido provisional
-                    // VMM 29/10/26 MD-3195: si ya esta en propuesta de resolucion de exclusion o desistimiento definitivo no se puede volver a enviar
+                    && Boolean.FALSE.equals(excluidoProvisionalEnviado)
+                    && Boolean.FALSE.equals(desisitidoProvisonalEnviado)
                     && !utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_EXCLUSION_DEFINITIVO).equals(dto.getEstadoRevRequiDTO().getIdValor())
                     && !utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DESISTIMIENTO_DEFINITIVO).equals(dto.getEstadoRevAdminDTO().getIdValor())
-                    && Boolean.FALSE.equals(existeDesistimientoExclusionProvisionalEnviado) // MD-2484 Incluimos el método que consulta si existe desistimiento y/o exclusion en PTFR
-                    && Boolean.FALSE.equals(this.infoUsuarioBean.getRolGestorExterno()) //MD-2958 incluimos que no puedan acceder a estas acciones los gestores ext
-                    ) { 
+                    && Boolean.FALSE.equals(existeDesistimientoExclusionProvisionalEnviado)
+                    && Boolean.FALSE.equals(this.infoUsuarioBean.getRolGestorExterno());
+
+            // 2. Validación estándar de revisión (cuando no hay plazo vencido)
+            boolean cumpleValidacionEstandar = !lstEstadoExpInter.contains(dto.getEstadoRevAdminDTO().getIdValor())
+                    && Boolean.FALSE.equals(existenPendientesRevision);
+
+            // Se habilita si cumple los bloqueos generales Y (pasa la validación estándar O tiene un plazo de subsanación vencido)
+            if (cumpleBloqueosGenerales && (cumpleValidacionEstandar || Boolean.TRUE.equals(existeDocPlazoSubsanacionVencido))) {
                 habilitar = Boolean.TRUE;
             }
         }
@@ -4073,6 +4364,12 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
                 .contains(this.expedienteBean.getExpedienteDTO().getEstadoDTO().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.RECHAZADO_DEFINITIVO)
                         .equals(this.expedienteBean.getExpedienteDTO().getEstadoDTO().getIdValor())) {
+            habilitar = Boolean.FALSE;
+        }
+
+        // VMM 23/11/26 MD-3284: el perfil auditor es de solo consulta, nunca puede subir versiones de documentos
+        // VMM 24/11/26 MD-3284: tampoco el gestor externo cientifico tecnico
+        if (this.isPerfilSoloConsultaDocumentos()) {
             habilitar = Boolean.FALSE;
         }
 
@@ -4278,6 +4575,15 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
             habilitar = Boolean.TRUE;
         }
         
+        if(Boolean.FALSE.equals(esModoConsulta) 
+                && utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_PROVISIONAL_PENDIENTE_REVISION_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())
+                && utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.PENDIENTE_REVISION).equals(expDocDto.getEstadoDTO().getIdValor())
+                && utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA).equals(expDocDto.getTramiteDTO().getIdValor())) {
+            habilitar = Boolean.TRUE;
+        }
+        
+        
+        
         return habilitar;
     }
 
@@ -4395,6 +4701,14 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
                 && utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ALEGACIONES).equals(expDocDto.getTramiteDTO().getIdValor())) {
             habilitar = Boolean.TRUE;
         }
+        
+        if(Boolean.FALSE.equals(esModoConsulta) 
+                && utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_PROVISIONAL_PENDIENTE_REVISION_ACEPTACION_DESIST).equals(dto.getEstadoDTO().getIdValor())
+                && utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.PENDIENTE_REVISION).equals(expDocDto.getEstadoDTO().getIdValor())
+                && utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA).equals(expDocDto.getTramiteDTO().getIdValor())) {
+            habilitar = Boolean.TRUE;
+        }
+        
 
         return habilitar;
     }
@@ -7527,12 +7841,18 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
      * Guarda las observaciones internas del gestor para el documento seleccionado
      */
     public void guardarObservacionesGestor() {
+        // VMM 23/11/26 MD-3284: el auditor no puede guardar las observaciones internas del gestor (24/11/26: ni el gestor externo cientifico tecnico)
+        if (this.isPerfilSoloConsultaDocumentos()) {
+            return;
+        }
         try {
             ExpedienteDocDTO documento = this.expedienteDocService.buscarId(this.idDocumentoObservaciones);
             documento.setTlObservacionesGestor(this.tlObservacionesGestor);
             this.expedienteDocService.guardarConHistorico(documento);
             AtlasMessageUtils.addInfoMessageFromBundle(ConstantesWeb.Mensajes.GUARDAR_OK);
             PrimeFaces.current().executeScript("PF('dialogObservacionesInternasGestor').hide();");
+            // VMM 16/11/26: se refresca el listado aqui (y no al abrir la modal) para que la burbuja pase a verde
+            PrimeFaces.current().ajax().update(this.solapaDocumentos);
         } catch (ServiceException e) {
             log.error(e.getMessage());
             AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.GUARDAR_KO);
@@ -7610,7 +7930,8 @@ public class DocumentoBean extends CatalogoBean<ExpedienteDoc, Integer> {
         this.idDocumentoObservaciones = documento.getIdExpedienteDoc();
         this.tlObservaciones = documento.getTlObservaciones();
         this.tlObservacionesGestor = documento.getTlObservacionesGestor();
-        PrimeFaces.current().ajax().update(this.solapaDocumentos);
+        // VMM 16/11/26: ya no se repintan todas las solapas de revision solo para abrir la modal (tardaba mucho);
+        // el boton refresca unicamente panelObservacionesInternasGestor
         PrimeFaces.current().executeScript("PF('dialogObservacionesInternasGestor').show();");
     }
     

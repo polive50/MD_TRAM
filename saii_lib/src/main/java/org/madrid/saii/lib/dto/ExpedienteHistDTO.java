@@ -190,6 +190,16 @@ public class ExpedienteHistDTO extends AuditoriaDTO implements Serializable {
     private CatalogosValoresDTO estadoProvisionalDTO;
 
     /**
+     * VMM 17/11/26 MD-3226: resultado de la Comision de seleccion (ID_ESTADO_COMITE)
+     */
+    private CatalogosValoresDTO estadoComiteDTO;
+
+    /**
+     * VMM 17/11/26 MD-3226: motivo u observaciones de la Comision de seleccion (TL_MOTIVO_COMITE)
+     */
+    private String tlMotivoComite;
+
+    /**
      * Representa el campo itAlegaciones
      */
     private String itAlegaciones;

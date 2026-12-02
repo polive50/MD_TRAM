@@ -62,6 +62,7 @@ public class ExpedienteDTO extends AuditoriaDTO implements Serializable {
         this.estadoRevFinanDTO = new CatalogosValoresDTO();
         this.estadoRevJusTecDTO = new CatalogosValoresDTO();
         this.estadoRevJusEcoDTO = new CatalogosValoresDTO();
+        this.estadoConcesionDTO = new CatalogosValoresDTO();
         this.esEstadoEvalEnEvaluacion = Boolean.FALSE;
         this.valoresRelacionables = new HashMap<>();
         this.estadoProvisionalDTO = new CatalogosValoresDTO();
@@ -123,6 +124,16 @@ public class ExpedienteDTO extends AuditoriaDTO implements Serializable {
      * Campo idProvisional
      */
     private CatalogosValoresDTO estadoProvisionalDTO;
+
+    /**
+     * VMM 17/11/26 MD-3226: resultado de la Comision de seleccion (ID_ESTADO_COMITE)
+     */
+    private CatalogosValoresDTO estadoComiteDTO;
+
+    /**
+     * VMM 17/11/26 MD-3226: motivo u observaciones de la Comision de seleccion (TL_MOTIVO_COMITE)
+     */
+    private String tlMotivoComite;
 
     /**
      * Campo cdExpediente
@@ -273,6 +284,11 @@ public class ExpedienteDTO extends AuditoriaDTO implements Serializable {
      * Representa el campo estadoRevContrato
      */
     private CatalogosValoresDTO estadoRevContratoDTO;
+    
+    
+    private CatalogosValoresDTO estadoConcesionDTO;
+    
+    
     
     /**
      * Representa el campo itAlegaciones
@@ -571,10 +587,10 @@ public class ExpedienteDTO extends AuditoriaDTO implements Serializable {
     /**
      * Lista de documentos asociados al expediente
      */
-    @JsonIgnore
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    private List<ExpedienteDocDTO> listExpedienteDocDTO;
+//    @JsonIgnore
+//    @ToString.Exclude
+//    @EqualsAndHashCode.Exclude
+//    private List<ExpedienteDocDTO> listExpedienteDocDTO;
     
     /**
      * Campo motivoRechazo

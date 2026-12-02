@@ -13,60 +13,81 @@
     
         <h:panelGroup id="panelTipoPropuestaResolucionDefinitiva" layout="block">
 
+            <atlasp:message tipo="warn"
+                texto="#{bundle['resolucion.propuesta.pendiente.gestion.bloqueo']}"/>
+
             <!-- TABLA 1: CONCEDIDO DEFINITIVO (253 / 246) -->
             
             <h:outputText styleClass="tituloFormulario"
                 value="#{bundle['resolucion.propuesta.concedido.definitivo']}" />
                 
 <!--             <p:fieldset legend="Propuesta Concedido Definitiva" toggleable="true" style="margin-bottom: 15px;"> -->
-                <atlasp:listaPaginada id="listaPropuestaConcedidoDefinitivo"
-                    listAndCountMethod="#{resolucionConvBean.obtenerConcedidoDefinitivo}"
-                    sortMode="single" reflow="true" export="true" pijama="true"
-                    exportTitle="#{resolucion.propuesta.concedido.definitivo.titulo}"
-                    exportFile="#{resolucion.propuesta.concedido.definitivo.fichero}">
-                    
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.linea']}"
-                        field="linea" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.linea}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.nombre.empresa']}"
-                        field="nombreEmpresa" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.nombreEmpresa}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.expediente']}"
-                        field="numeroExpediente" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.numeroExpediente}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.estado.expediente']}"
-                        field="estadoExpediente" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.estadoExpediente}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.nif']}"
-                        field="nif" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.nif}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-                    
-                </atlasp:listaPaginada>
-<!--             </p:fieldset> -->
+            <atlasp:listaPaginada id="listaPropuestaConcedidoDefinitivo"
+                listAndCountMethod="#{resolucionConvBean.obtenerConcedidoDefinitivo}"
+                sortMode="single" reflow="true" export="true"
+                pijama="true"
+                exportTitle="#{bundle['resolucion.propuesta.concedido.definitivo.titulo']}"
+                exportFile="#{bundle['resolucion.propuesta.concedido.definitivo.fichero']}">
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.linea']}"
+                    field="linea" filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.linea}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.nombre.empresa']}"
+                    field="nombreEmpresa" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.nombreEmpresa}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.expediente']}"
+                    field="numeroExpediente" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.numeroExpediente}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.nif']}"
+                    field="nif" filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.nif}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.estado.expediente']}"
+                    field="estadoExpediente" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.estadoExpediente}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.comision.seleccion.cuantia']}"
+                    field="ayudaConcedida" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.ayudaConcedida}"
+                            rendered="#{item.ayudaConcedida != null}">
+                            <f:convertNumber type="currency"
+                                currencySymbol="€" minFractionDigits="2"
+                                maxFractionDigits="2" locale="es_ES" />
+                        </h:outputText>
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+            </atlasp:listaPaginada>
+            <!--             </p:fieldset> -->
     
             <!-- TABLA 2: DENEGADO DEFINITIVO (254) -->
             
@@ -74,61 +95,124 @@
                 value="#{bundle['resolucion.propuesta.denegado.definitivo']}" />
                 
 <!--             <p:fieldset legend="Propuesta Denegado Definitiva" toggleable="true" style="margin-bottom: 15px;"> -->
-                <atlasp:listaPaginada id="listaPropuestaDenegadoDefinitivo"
-                    listAndCountMethod="#{resolucionConvBean.obtenerDenegadoDefinitivo}"
-                    sortMode="single" reflow="true" export="true" pijama="true"
-                    exportTitle="#{resolucion.propuesta.denegado.definitivo.titulo}"
-                    exportFile="#{resolucion.propuesta.denegado.definitivo.fichero}">
-                    
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.linea']}"
-                        field="linea" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.linea}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.nombre.empresa']}"
-                        field="nombreEmpresa" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.nombreEmpresa}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.expediente']}"
-                        field="numeroExpediente" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.numeroExpediente}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.estado.expediente']}"
-                        field="estadoExpediente" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.estadoExpediente}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-            
-                    <atlasp:columnaListaPaginada
-                        label="#{bundle['resolucion.exclusion.desistimiento.nif']}"
-                        field="nif" filtrable="false" exportable="true">
-                        <ui:define name="value">
-                            <h:outputText value="#{item.nif}" />
-                        </ui:define>
-                    </atlasp:columnaListaPaginada>
-                    
-                </atlasp:listaPaginada>
-<!--             </p:fieldset> -->
-    
+            <atlasp:listaPaginada id="listaPropuestaDenegadoDefinitivo"
+                listAndCountMethod="#{resolucionConvBean.obtenerDenegadoDefinitivo}"
+                sortMode="single" reflow="true" export="true"
+                pijama="true"
+                exportTitle="#{bundle['resolucion.propuesta.denegado.definitivo.titulo']}"
+                exportFile="#{bundle['resolucion.propuesta.denegado.definitivo.fichero']}">
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.linea']}"
+                    field="linea" filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.linea}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.nombre.empresa']}"
+                    field="nombreEmpresa" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.nombreEmpresa}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.expediente']}"
+                    field="numeroExpediente" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.numeroExpediente}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.nif']}"
+                    field="nif" filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.nif}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.estado.expediente']}"
+                    field="estadoExpediente" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.estadoExpediente}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+            </atlasp:listaPaginada>
+            <!--             </p:fieldset> -->
+
+            <!-- TABLA 3: PENDIENTE GESTIÓN -->
+            <h:outputText styleClass="tituloFormulario"
+                value="#{bundle['resolucion.propuesta.pendiente.gestion']}" />
+
+            <atlasp:listaPaginada
+                id="listaPropuestaPendienteGestionDefinitivo"
+                listAndCountMethod="#{resolucionConvBean.obtenerOtrosEstadosDefinitivo}"
+                sortMode="single" reflow="true" export="true"
+                pijama="true"
+                exportTitle="#{bundle['resolucion.propuesta.pendiente.gestion.titulo']}"
+                exportFile="#{bundle['resolucion.propuesta.pendiente.gestion.fichero']}">
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.linea']}"
+                    field="linea" filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.linea}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.nombre.empresa']}"
+                    field="nombreEmpresa" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.nombreEmpresa}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.expediente']}"
+                    field="numeroExpediente" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.numeroExpediente}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.nif']}"
+                    field="nif" filtrable="false" exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.nif}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+                <atlasp:columnaListaPaginada
+                    label="#{bundle['resolucion.concesion.estado.expediente']}"
+                    field="estadoExpediente" filtrable="false"
+                    exportable="true">
+                    <ui:define name="value">
+                        <h:outputText value="#{item.estadoExpediente}" />
+                    </ui:define>
+                </atlasp:columnaListaPaginada>
+
+            </atlasp:listaPaginada>
+
+
             <!-- BOTONERA CON RENDERED MUTUO -->
-            <h:panelGroup id="botoneraPropuestaResolucionDefinitiva" layout="block">
-    
+            <h:panelGroup id="botoneraPropuestaResolucionDefinitiva"
+                layout="block"
+                rendered="#{resolucionConvBean.habilitarBotoneraPropuestaDefinitiva()}">
+
                 <!-- SUBIR -->
-                <atlasp:button id="btnSubirPropuestaDef"
-                    ajax="true"
+                <atlasp:button id="btnSubirPropuestaDef" ajax="true"
                     action="#{resolucionConvBean.subirPropuestaResolucionDefinitivaDialog}"
                     value="#{bundle['solapa.resol.boton.subir.resol.definitiva']}"
                     icon="fa fa-upload" tipoBoton="btn-primary"
@@ -137,10 +221,11 @@
                 <atlasp:button id="btnSubirPropuestaDefDisabled"
                     type="button"
                     value="#{bundle['solapa.resol.boton.subir.resol.definitiva']}"
-                    icon="fa fa-upload" tipoBoton="btn-primary" disabled="true"
+                    icon="fa fa-upload" tipoBoton="btn-primary"
+                    disabled="true"
                     rendered="#{!resolucionConvBean.habilitarBotonSubirPropuestaDefinitiva(convocatoriasBean.modoConsulta)}">
                 </atlasp:button>
-    
+
                 <!-- DESCARGAR -->
                 <atlasp:button id="btnDescargarPropuestaDef"
                     ajax="false"
@@ -152,10 +237,11 @@
                 <atlasp:button id="btnDescargarPropuestaDefDisabled"
                     type="button"
                     value="#{bundle['solapa.resol.boton.bajar.resol.definitiva']}"
-                    icon="fa fa-download" tipoBoton="btn-primary" disabled="true"
+                    icon="fa fa-download" tipoBoton="btn-primary"
+                    disabled="true"
                     rendered="#{!resolucionConvBean.habilitarDescargarPropuestaDefinitiva()}">
                 </atlasp:button>
-    
+
                 <!-- ENVIAR A PORTAFIRMAS -->
                 <atlasp:button id="btnEnviarPropuestaDefPortafirmas"
                     ajax="true" process="@this"
@@ -167,15 +253,65 @@
                     oncomplete="atlas.ui.Loading.hideLoad('appLoading')"
                     rendered="#{resolucionConvBean.habilitarEnviarPropuestaDefPortafirmas(convocatoriasBean.modoConsulta)}">
                 </atlasp:button>
-                <atlasp:button id="btnEnviarPropuestaDefPortafirmasDisabled"
+                <atlasp:button
+                    id="btnEnviarPropuestaDefPortafirmasDisabled"
                     type="button"
                     value="#{bundle['boton.enviar.portafirma']}"
-                    icon="fas fa-paper-plane" tipoBoton="btn-warning" disabled="true"
+                    icon="fas fa-paper-plane" tipoBoton="btn-warning"
+                    disabled="true"
                     rendered="#{!resolucionConvBean.habilitarEnviarPropuestaDefPortafirmas(convocatoriasBean.modoConsulta)}">
                 </atlasp:button>
-    
+
             </h:panelGroup>
             
+            <!-- BOTÓN CONFIRMAR RESOLUCIÓN DEFINITIVA (visible cuando IT_NOTIF_RES_DEF = 'N') -->
+            <h:panelGroup id="botoneraConfirmarResolucionDefinitiva"
+                layout="block"
+                rendered="#{resolucionConvBean.mostrarBotonConfirmarResolucionDefinitiva()}">
+
+                <atlasp:button id="btnConfirmarResolucionDefinitiva"
+                    ajax="true" process="@this"
+                    update="outPanelConfirmarResolucionDefinitiva"
+                    action="#{resolucionConvBean.abrirDialogConfirmarResolucionDefinitiva}"
+                    value="Confirmar la resolución definitiva"
+                    icon="fas fa-check" tipoBoton="btn-success"
+                    onclick="atlas.ui.Loading.showLoad('appLoading')"
+                    oncomplete="atlas.ui.Loading.hideLoad('appLoading')"
+                    rendered="#{resolucionConvBean.habilitarBotonConfirmarResolucionDefinitiva(convocatoriasBean.modoConsulta)}">
+                </atlasp:button>
+
+                <atlasp:button id="btnConfirmarResolucionDefinitivaDisabled"
+                    type="button"
+                    value="Confirmar la resolución definitiva"
+                    icon="fas fa-check" tipoBoton="btn-success"
+                    disabled="true"
+                    rendered="#{!resolucionConvBean.habilitarBotonConfirmarResolucionDefinitiva(convocatoriasBean.modoConsulta)}">
+                </atlasp:button>
+                
+                                <!-- REVERTIR HABILITADO -->
+                <atlasp:button id="btnRevertirResolucionDefinitiva"
+                    ajax="true" process="@this"
+                    update="outPanelRevertirResolucionDefinitiva"
+                    action="#{resolucionConvBean.abrirDialogRevertirResolucionDefinitiva}"
+                    value="Revertir"
+                    icon="fas fa-undo" tipoBoton="btn-warning"
+                    onclick="atlas.ui.Loading.showLoad('appLoading')"
+                    oncomplete="atlas.ui.Loading.hideLoad('appLoading')"
+                    rendered="#{resolucionConvBean.habilitarBotonRevertirResolucionDefinitiva(convocatoriasBean.modoConsulta)}">
+                </atlasp:button>
+
+                <!-- REVERTIR DESHABILITADO -->
+                <atlasp:button id="btnRevertirResolucionDefinitivaDisabled"
+                    type="button"
+                    value="Revertir"
+                    icon="fas fa-undo" tipoBoton="btn-warning"
+                    disabled="true"
+                    rendered="#{!resolucionConvBean.habilitarBotonRevertirResolucionDefinitiva(convocatoriasBean.modoConsulta)}">
+                </atlasp:button>
+                
+
+            </h:panelGroup>
+
         </h:panelGroup>
         
         <!-- DIÁLOGO DE SUBIDA PARA PROPUESTA DEFINITIVA -->
@@ -215,6 +351,72 @@
                             action="#{resolucionConvBean.cerrarSubirResolucionDefinitivaDialog}"
                             onclick="atlas.ui.Loading.showLoad('appLoading')"
                             oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                    </p:column>
+                </p:panelGrid>
+            </p:outputPanel>
+        </p:dialog>
+        
+        <!-- DIÁLOGO DE CONFIRMACIÓN RESOLUCIÓN DEFINITIVA -->
+        <p:dialog id="dialogConfirmarResolucionDefinitiva"
+            widgetVar="dialogConfirmarResolucionDefinitiva"
+            header="Confirmar la resolución definitiva"
+            closable="false" dynamic="true" modal="true" width="35%"
+            onShow="atlas.ui.Loading.hideLoad('appLoading')">
+
+            <p:outputPanel id="outPanelConfirmarResolucionDefinitiva">
+                <p:panelGrid columns="1" layout="grid" styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                    <h:outputText value="#{resolucionConvBean.mensajeConfirmarResolucionDefinitiva}" />
+                </p:panelGrid>
+
+                <p:panelGrid columns="1" layout="grid" styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                    <p:column>
+                        <atlasp:button
+                            action="#{resolucionConvBean.confirmarResolucionDefinitiva}"
+                            ajax="true" process="@this"
+                            update="panelTipoPropuestaResolucionDefinitiva :convocatoriaForm:convocatoriaFormMessages"
+                            value="Aceptar"
+                            icon="fas fa-check" tipoBoton="btn-success"
+                            onclick="atlas.ui.Loading.showLoad('appLoading')"
+                            oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+
+                        <atlasp:button
+                            value="Cancelar"
+                            icon="fas fa-times" tipoBoton="btn-secondary"
+                            action="#{resolucionConvBean.cerrarDialogConfirmarResolucionDefinitiva}"
+                            ajax="true" process="@this" />
+                    </p:column>
+                </p:panelGrid>
+            </p:outputPanel>
+        </p:dialog>
+        
+        <!-- DIÁLOGO DE REVERTIR RESOLUCIÓN DEFINITIVA -->
+        <p:dialog id="dialogRevertirResolucionDefinitiva"
+            widgetVar="dialogRevertirResolucionDefinitiva"
+            header="Revertir resolución definitiva"
+            closable="false" dynamic="true" modal="true" width="35%"
+            onShow="atlas.ui.Loading.hideLoad('appLoading')">
+
+            <p:outputPanel id="outPanelRevertirResolucionDefinitiva">
+                <p:panelGrid columns="1" layout="grid" styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                    <h:outputText value="#{resolucionConvBean.mensajeRevertirResolucionDefinitiva}" />
+                </p:panelGrid>
+
+                <p:panelGrid columns="1" layout="grid" styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                    <p:column>
+                        <atlasp:button
+                            action="#{resolucionConvBean.revertirResolucionDefinitiva}"
+                            ajax="true" process="@this"
+                            update="panelTipoPropuestaResolucionDefinitiva :convocatoriaForm:convocatoriaFormMessages"
+                            value="Aceptar"
+                            icon="fas fa-check" tipoBoton="btn-success"
+                            onclick="atlas.ui.Loading.showLoad('appLoading')"
+                            oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+
+                        <atlasp:button
+                            value="Cancelar"
+                            icon="fas fa-times" tipoBoton="btn-secondary"
+                            action="#{resolucionConvBean.cerrarDialogRevertirResolucionDefinitiva}"
+                            ajax="true" process="@this" />
                     </p:column>
                 </p:panelGrid>
             </p:outputPanel>

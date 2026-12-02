@@ -33,6 +33,7 @@ import org.madrid.saii.lib.dto.BloqueComponenteDTO;
 import org.madrid.saii.lib.dto.BloqueDTO;
 import org.madrid.saii.lib.dto.CatalogosValoresDTO;
 import org.madrid.saii.lib.dto.ComponenteDTO;
+import org.madrid.saii.lib.dto.ConfiguracionDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaActDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaPlaDTO;
@@ -221,6 +222,11 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
     @Autowired
     @Qualifier("expedienteDocService")
     private ExpedienteDocService expedienteDocService;
+
+    @Lazy
+    @Autowired
+    @Qualifier("configuracionService")
+    private ConfiguracionService configuracionService;
 
     /**
      * Método para crear el titulo del informe
@@ -5975,8 +5981,8 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
 
     @Override
     public void agregarBloqueMultiregistro(PdfWriter writer, Document document, BloqueDTO bloque,
-            List<BloqueDTO> listaSubbloqueDTO, Date fechaFinPresentacion)
-            throws DocumentException {
+            List<BloqueDTO> listaSubbloqueDTO, Date fechaFinPresentacion, ConvocatoriaDTO convocatoriaDTO)
+            throws DocumentException, ServiceException {
        
         
 //        int totalRegistros= 0;
@@ -6017,7 +6023,7 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
                        
             //agregarFilaVacio(document, 1);
             
-            boolean mostrarCalculosVinculacion = this.esBloqueVinculaciones(listaSubbloqueDTO)
+            boolean mostrarCalculosVinculacion = this.esBloqueVinculaciones(bloque, convocatoriaDTO)
                     && fechaFinPresentacion != null;
             if (mostrarCalculosVinculacion) {
                 totalComponentes += 3;
@@ -6046,7 +6052,7 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
                         }
                         if (mostrarCalculosVinculacion && this.esComponente(blqComp, "Fecha fin")) {
                             table.addCell(celdaCabeceraMultiregistro("Fecha fin computable"));
-                            table.addCell(celdaCabeceraMultiregistro("Tiempo vinculación computable (años)"));
+                            table.addCell(celdaCabeceraMultiregistro("Tiempo vinculación computable (meses)"));
                         }
                     }
                 } 
@@ -6055,13 +6061,18 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
             
             SimpleDateFormat dateFormat = new SimpleDateFormat(Constantes.Utiles.FORMATO_FECHA);
             dateFormat.setTimeZone(TimeZone.getTimeZone("Europe/Madrid"));
+            int totalMesesVinculacion = 0;
             for(Integer numeroFila:filasMultiregistro) {
                 table = new PdfPTable(cabeceraTabla);
                 table.setWidthPercentage(100);
-                
+
                 String[] calculosVinculacion = mostrarCalculosVinculacion
                         ? obtenerCalculosVinculacion(listaSubbloqueDTO, numeroFila, fechaFinPresentacion) : null;
-                
+
+                if (mostrarCalculosVinculacion && StringUtils.isNumeric(calculosVinculacion[2])) {
+                    totalMesesVinculacion += Integer.parseInt(calculosVinculacion[2]);
+                }
+
                 for(BloqueDTO subBloque:listaSubbloqueDTO) {
                     if(subBloque.getEsTipoDocumento().equals(Boolean.FALSE) 
                             && !subBloque.getLstBloqueComponenteDTO().isEmpty()){
@@ -6104,6 +6115,11 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
                 }
                 document.add(table);
             }
+
+            if (mostrarCalculosVinculacion) {
+                agregarFilaVacio(document, 1);
+                document.add(celdaTotalTiempoComputable(totalMesesVinculacion));
+            }
         }
         agregarFilaVacio(document, 1);
         
@@ -6113,6 +6129,34 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
         PdfPCell cell = celdaEtiqueta(texto, Boolean.TRUE);
         cell.setBackgroundColor(BaseColor.LIGHT_GRAY);
         return cell;
+    }
+
+    /**
+     * Construye, alineada a la derecha, la caja con el total de tiempo de vinculación
+     * computable (en meses) de un bloque de estancias, igual que en el frontal.
+     */
+    private PdfPTable celdaTotalTiempoComputable(int totalMesesVinculacion) {
+        PdfPTable tableTotal = new PdfPTable(new float[] {60, 40});
+        tableTotal.setWidthPercentage(50);
+        tableTotal.setHorizontalAlignment(Element.ALIGN_RIGHT);
+
+        PdfPCell cellTitulo = new PdfPCell(new Phrase("TOTAL TIEMPO COMPUTABLE", tipoLetra9Bold));
+        cellTitulo.setBackgroundColor(BaseColor.LIGHT_GRAY);
+        cellTitulo.setBorder(Rectangle.NO_BORDER);
+        cellTitulo.setHorizontalAlignment(Element.ALIGN_CENTER);
+        cellTitulo.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        cellTitulo.setPadding(8);
+        tableTotal.addCell(cellTitulo);
+
+        PdfPCell cellValor = new PdfPCell(new Phrase(totalMesesVinculacion + " meses", tipoLetra9Bold));
+        cellValor.setBackgroundColor(BaseColor.LIGHT_GRAY);
+        cellValor.setBorder(Rectangle.NO_BORDER);
+        cellValor.setHorizontalAlignment(Element.ALIGN_CENTER);
+        cellValor.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        cellValor.setPadding(8);
+        tableTotal.addCell(cellValor);
+
+        return tableTotal;
     }
 
     private List<Integer> obtenerFilasMultiregistro(List<BloqueDTO> listaSubbloqueDTO) {
@@ -6151,11 +6195,35 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
                         normalizarTexto(componente.getComponenteDTO().getDsNombre()));
     }
 
-    private boolean esBloqueVinculaciones(List<BloqueDTO> listaSubbloqueDTO) {
-        return buscarComponente(listaSubbloqueDTO, "Fecha inicio") != null
-                && buscarComponente(listaSubbloqueDTO, "Fecha fin") != null
-                && buscarComponente(listaSubbloqueDTO, "Tipo de estancia") != null
-                && buscarComponente(listaSubbloqueDTO, "País") != null;
+    /**
+     * Indica si el bloque es el de "Estancias", igual que mostrarCalculosVinculacion()
+     * en el frontal (bloque-multiregistro.component.ts): se compara el idBloque del
+     * bloque actual con el idBloque configurado en el parámetro ENSTANCIAS de la
+     * convocatoria, en vez de inferirlo por los nombres de sus componentes.
+     */
+    private boolean esBloqueVinculaciones(BloqueDTO bloque, ConvocatoriaDTO convocatoriaDTO)
+            throws ServiceException {
+        if (bloque == null || bloque.getIdBloque() == null || convocatoriaDTO == null) {
+            return false;
+        }
+
+        List<ConfiguracionDTO> listaConfiguracion = this.configuracionService.obtenerConfiguracion(convocatoriaDTO);
+
+        if (listaConfiguracion == null || listaConfiguracion.isEmpty()) {
+            return false;
+        }
+
+        ConfiguracionDTO configEstancia = listaConfiguracion.stream()
+                .filter(config -> config != null && "ENSTANCIAS".equals(config.getCdParametro()))
+                .findFirst()
+                .orElse(null);
+
+        if (configEstancia == null || StringUtils.isBlank(configEstancia.getCdValor())
+                || !StringUtils.isNumeric(configEstancia.getCdValor())) {
+            return false;
+        }
+
+        return bloque.getIdBloque().equals(Integer.parseInt(configEstancia.getCdValor()));
     }
 
     private String[] obtenerCalculosVinculacion(List<BloqueDTO> listaSubbloqueDTO,
@@ -6179,23 +6247,22 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
 
         SimpleDateFormat formatoFecha = new SimpleDateFormat("dd/MM/yyyy");
         formatoFecha.setTimeZone(TimeZone.getTimeZone("Europe/Madrid"));
-        int anios = calcularAniosCompletos(fechaInicioComputable, fechaFinComputable);
+        int meses = calcularMesesCompletos(fechaInicioComputable, fechaFinComputable);
 
         return new String[] {formatoFecha.format(fechaInicioComputable),
-                formatoFecha.format(fechaFinComputable), String.valueOf(anios)};
+                formatoFecha.format(fechaFinComputable), String.valueOf(meses)};
     }
 
-    private int calcularAniosCompletos(Date fechaInicio, Date fechaFin) {
+    private int calcularMesesCompletos(Date fechaInicio, Date fechaFin) {
         Calendar inicio = Calendar.getInstance();
         inicio.setTime(fechaInicio);
         Calendar fin = Calendar.getInstance();
         fin.setTime(fechaFin);
 
-        int anios = fin.get(Calendar.YEAR) - inicio.get(Calendar.YEAR);
-        boolean aniversarioPendiente = fin.get(Calendar.MONTH) < inicio.get(Calendar.MONTH)
-                || (fin.get(Calendar.MONTH) == inicio.get(Calendar.MONTH)
-                        && fin.get(Calendar.DAY_OF_MONTH) < inicio.get(Calendar.DAY_OF_MONTH));
-        return aniversarioPendiente ? anios - 1 : anios;
+        int meses = (fin.get(Calendar.YEAR) - inicio.get(Calendar.YEAR)) * 12
+                + (fin.get(Calendar.MONTH) - inicio.get(Calendar.MONTH));
+        boolean aniversarioPendiente = fin.get(Calendar.DAY_OF_MONTH) < inicio.get(Calendar.DAY_OF_MONTH);
+        return aniversarioPendiente ? meses - 1 : meses;
     }
 
     private Date obtenerFechaComponente(List<BloqueDTO> listaSubbloqueDTO, String nombre, int numeroFila) {
@@ -8034,11 +8101,19 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
         cell2.setPaddingBottom(5);
         table.addCell(cell2);
 
+        // MD: el título (Coordinador/a: / Evaluador/a:) solo se añade si hay valor; en el PDF
+        // anonimizado (informe sin firma) no se muestran ninguno de los dos
+        boolean hayCoordinador = StringUtils.isNotBlank(coordinador);
+        boolean hayEvaluador = StringUtils.isNotBlank(evaluador);
+        boolean hayFilaSiguiente = hayCoordinador || hayEvaluador;
+
         PdfPCell cell3 = null;
         cell3 = new PdfPCell(new Phrase(Constantes.Evaluacion.TEXTO_NIF_RAZON_SOCIAL, tipoLetra10));
         cell3.setBorderWidthTop(Rectangle.NO_BORDER);
         cell3.setBorderWidthRight(Rectangle.NO_BORDER);
-        cell3.setBorderWidthBottom(Rectangle.NO_BORDER);
+        if (hayFilaSiguiente) {
+            cell3.setBorderWidthBottom(Rectangle.NO_BORDER);
+        }
         cell3.setHorizontalAlignment(Element.ALIGN_LEFT);
         cell3.setPaddingLeft(5);
         cell3.setPaddingTop(5);
@@ -8049,54 +8124,64 @@ public class InformeHelperPdfServiceImpl implements InformeHelperPdfService {
         cell4 = new PdfPCell(new Phrase(nifRazonSocial != null ? nifRazonSocial : "", tipoLetra10));
         cell4.setBorderWidthTop(Rectangle.NO_BORDER);
         cell4.setBorderWidthLeft(Rectangle.NO_BORDER);
-        cell4.setBorderWidthBottom(Rectangle.NO_BORDER);
+        if (hayFilaSiguiente) {
+            cell4.setBorderWidthBottom(Rectangle.NO_BORDER);
+        }
         cell4.setHorizontalAlignment(Element.ALIGN_LEFT);
         cell4.setPaddingLeft(5);
         cell4.setPaddingTop(5);
         cell4.setPaddingBottom(5);
         table.addCell(cell4);
 
-        PdfPCell cell5 = null;
-        cell5 = new PdfPCell(new Phrase(Constantes.Evaluacion.TEXTO_COORDINADOR, tipoLetra10));
-        cell5.setBorderWidthTop(Rectangle.NO_BORDER);
-        cell5.setBorderWidthRight(Rectangle.NO_BORDER);
-        cell5.setBorderWidthBottom(Rectangle.NO_BORDER);
-        cell5.setHorizontalAlignment(Element.ALIGN_LEFT);
-        cell5.setPaddingLeft(5);
-        cell5.setPaddingTop(5);
-        cell5.setPaddingBottom(5);
-        table.addCell(cell5);
+        if (hayCoordinador) {
+            PdfPCell cell5 = null;
+            cell5 = new PdfPCell(new Phrase(Constantes.Evaluacion.TEXTO_COORDINADOR, tipoLetra10));
+            cell5.setBorderWidthTop(Rectangle.NO_BORDER);
+            cell5.setBorderWidthRight(Rectangle.NO_BORDER);
+            if (hayEvaluador) {
+                cell5.setBorderWidthBottom(Rectangle.NO_BORDER);
+            }
+            cell5.setHorizontalAlignment(Element.ALIGN_LEFT);
+            cell5.setPaddingLeft(5);
+            cell5.setPaddingTop(5);
+            cell5.setPaddingBottom(5);
+            table.addCell(cell5);
 
-        PdfPCell cell6 = null;
-        cell6 = new PdfPCell(new Phrase(coordinador != null ? coordinador : "", tipoLetra10));
-        cell6.setBorderWidthTop(Rectangle.NO_BORDER);
-        cell6.setBorderWidthLeft(Rectangle.NO_BORDER);
-        cell6.setBorderWidthBottom(Rectangle.NO_BORDER);
-        cell6.setHorizontalAlignment(Element.ALIGN_LEFT);
-        cell6.setPaddingLeft(5);
-        cell6.setPaddingTop(5);
-        cell6.setPaddingBottom(5);
-        table.addCell(cell6);
+            PdfPCell cell6 = null;
+            cell6 = new PdfPCell(new Phrase(coordinador, tipoLetra10));
+            cell6.setBorderWidthTop(Rectangle.NO_BORDER);
+            cell6.setBorderWidthLeft(Rectangle.NO_BORDER);
+            if (hayEvaluador) {
+                cell6.setBorderWidthBottom(Rectangle.NO_BORDER);
+            }
+            cell6.setHorizontalAlignment(Element.ALIGN_LEFT);
+            cell6.setPaddingLeft(5);
+            cell6.setPaddingTop(5);
+            cell6.setPaddingBottom(5);
+            table.addCell(cell6);
+        }
 
-        PdfPCell cell7 = null;
-        cell7 = new PdfPCell(new Phrase(Constantes.Evaluacion.TEXTO_EVALUADOR, tipoLetra10));
-        cell7.setBorderWidthTop(Rectangle.NO_BORDER);
-        cell7.setBorderWidthRight(Rectangle.NO_BORDER);
-        cell7.setHorizontalAlignment(Element.ALIGN_LEFT);
-        cell7.setPaddingLeft(5);
-        cell7.setPaddingTop(5);
-        cell7.setPaddingBottom(5);
-        table.addCell(cell7);
+        if (StringUtils.isNotBlank(evaluador)) {
+            PdfPCell cell7 = null;
+            cell7 = new PdfPCell(new Phrase(Constantes.Evaluacion.TEXTO_EVALUADOR, tipoLetra10));
+            cell7.setBorderWidthTop(Rectangle.NO_BORDER);
+            cell7.setBorderWidthRight(Rectangle.NO_BORDER);
+            cell7.setHorizontalAlignment(Element.ALIGN_LEFT);
+            cell7.setPaddingLeft(5);
+            cell7.setPaddingTop(5);
+            cell7.setPaddingBottom(5);
+            table.addCell(cell7);
 
-        PdfPCell cell8 = null;
-        cell8 = new PdfPCell(new Phrase(evaluador != null ? evaluador : "", tipoLetra10));
-        cell8.setBorderWidthTop(Rectangle.NO_BORDER);
-        cell8.setBorderWidthLeft(Rectangle.NO_BORDER);
-        cell8.setHorizontalAlignment(Element.ALIGN_LEFT);
-        cell8.setPaddingLeft(5);
-        cell8.setPaddingTop(5);
-        cell8.setPaddingBottom(5);
-        table.addCell(cell8);
+            PdfPCell cell8 = null;
+            cell8 = new PdfPCell(new Phrase(evaluador, tipoLetra10));
+            cell8.setBorderWidthTop(Rectangle.NO_BORDER);
+            cell8.setBorderWidthLeft(Rectangle.NO_BORDER);
+            cell8.setHorizontalAlignment(Element.ALIGN_LEFT);
+            cell8.setPaddingLeft(5);
+            cell8.setPaddingTop(5);
+            cell8.setPaddingBottom(5);
+            table.addCell(cell8);
+        }
 
         document.add(table);
     }

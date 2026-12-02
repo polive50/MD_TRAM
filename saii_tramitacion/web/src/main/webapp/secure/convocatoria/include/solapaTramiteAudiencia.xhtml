@@ -399,7 +399,7 @@
                 icon="fa fa-check" render="outpanelResolucionSolapa"
                 action="#{resolucionBean.concederDefinitivo}"
                 disabled="#{!resolucionBean.habilitarBotonConcederDefinitivo(convocatoriasBean.modoConsulta)}"
-                rendered="#{resolucionBean.activarConcederDenegar()}">
+                rendered="#{resolucionBean.activarConcederDenegar() and !resolucionBean.isExpedienteDesistidoOExcluidoDefinitivo()}">
                 <f:facet name="events">
                     <p:confirm
                         header="#{bundle['solapa.resol.boton.aprobar.definitivo']}"
@@ -451,7 +451,7 @@
                 icon="fa fa-ban" render="outpanelResolucionSolapa"
                 action="#{resolucionBean.denegarDefinitivoIndividual}"
                 disabled="#{!resolucionBean.habilitarBotonConcederDefinitivo(convocatoriasBean.modoConsulta)}"
-                rendered="#{resolucionBean.activarConcederDenegar()}">
+               rendered="#{resolucionBean.activarConcederDenegar() and !resolucionBean.isExpedienteDesistidoOExcluidoDefinitivo()}">
                 <f:facet name="events">
                     <p:confirm
                         header="#{bundle['solapa.resol.boton.denegar.definitivo']}"
@@ -496,8 +496,8 @@
         
         
 
-       <p:panelGrid   
-            rendered="#{not (expedienteBean.expedienteDTO.estadoProvisionalDTO.nmConstante eq '248' 
+       <p:panelGrid rendered="#{!resolucionBean.isExpedienteDesistidoOExcluidoDefinitivo()
+            and not (expedienteBean.expedienteDTO.estadoProvisionalDTO.nmConstante eq '248' 
             or expedienteBean.expedienteDTO.estadoProvisionalDTO.nmConstante eq '249' 
             or expedienteBean.expedienteDTO.estadoProvisionalDTO.nmConstante eq '213' 
             or expedienteBean.expedienteDTO.estadoProvisionalDTO.nmConstante eq '214')}">
@@ -523,14 +523,14 @@
             
             <p:commandButton id="btnFinalizarAceptacionAyudaConjunto"
                 class="ui-button ui-widget ui-state-default ui-corner-all ui-button-text-icon-left atlas-btn btn-success"
-                action="#{resolucionBean.finalizarRevisionAyuda}"
+                action="#{resolucionBean.finalizarRevisionAyudaConjunta}"
                 ajax="false"
                 value="#{bundle['solapa.resol.boton.resol.aceptar.ayudar']}"
                 alt="#{bundle['solapa.resol.boton.resol.aceptar.ayudar']}"
                 title="#{bundle['solapa.resol.boton.resol.aceptar.ayudar']}"
                 icon="fa fa-check" update="outpanelDocumentosSolapa"
-                disabled="#{expedienteBean.expedienteDTO.estadoDTO.nmConstante != 245 or convocatoriasBean.modoConsulta}"> <!-- VMM 09/02/26 MD-2341: no habilitar el boton si es rol auditor  -->
-            </p:commandButton>            
+                disabled="#{(expedienteBean.expedienteDTO.estadoDTO.nmConstante != 245 and expedienteBean.expedienteDTO.estadoDTO.nmConstante != 259) or convocatoriasBean.modoConsulta}"> <!-- VMM 09/02/26 MD-2341: no habilitar el boton si es rol auditor  -->
+            </p:commandButton>          
             
             </p:column>
             
@@ -990,18 +990,25 @@
                 <h:outputText styleClass="tituloFormulario" 
                     value="#{bundle['solapa.resol.desistimiento.expreso.titulo']}" />
             </p:panelGrid>
-            <h:outputText styleClass="label"
-                value="#{bundle['solapa.resol.desistimiento.expreso.plantilla.documento']}" />
-            <p:panelGrid columns="2" layout="grid"
-                styleClass="ui-panelgrid-blank"
-                columnClasses="ui-g-12 ui-md-1 mtb-auto, ui-g-12 ui-md-11 mtb-auto">
-                <h:outputText
-                    value="#{bundle['convocatorias.tab.documentos.label.archivo']}" />
-                <p:fileUpload value="#{resolucionBean.archivoDesistimientoExpreso}"
-                    mode="simple" skinSimple="true"
-                    label="#{bundle['convocatorias.tab.documentos.label.archivo.elegir']}">
-                </p:fileUpload>
+                
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <h:outputText styleClass="label"
+                    value="#{bundle['solapa.resol.desistimiento.expreso.plantilla.documento']}" />
             </p:panelGrid>
+
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <h:panelGroup layout="block" style="display: flex; align-items: center; gap: 10px;">
+                    <h:outputText
+                        value="#{bundle['convocatorias.tab.documentos.label.archivo']}" />
+                    <p:fileUpload value="#{resolucionBean.archivoDesistimientoExpreso}"
+                        mode="simple" skinSimple="true"
+                        label="#{bundle['convocatorias.tab.documentos.label.archivo.elegir']}">
+                    </p:fileUpload>
+                </h:panelGroup>
+            </p:panelGrid>
+
             <p:panelGrid columns="1" layout="grid"
                 styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
                 <p:column>

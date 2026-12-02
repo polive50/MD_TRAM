@@ -57,6 +57,11 @@ public enum ExpedienteToEntity implements Function<ExpedienteDTO, Expediente> {
 
             }
 
+            // VMM 17/11/26 MD-3226: resultado de la Comision de seleccion (tlMotivoComite va por copyProperties)
+            if (dto.getEstadoComiteDTO() != null && dto.getEstadoComiteDTO().getIdValor() != null) {
+                entity.setEstadoComite(CatalogosValoresToEntity.INSTANCE.apply(dto.getEstadoComiteDTO()));
+            }
+
             if (dto.getInteresadoDTO() != null) {
                 entity.setInteresado(InteresadoToEntity.INSTANCE.apply(dto.getInteresadoDTO()));
             }
@@ -90,6 +95,13 @@ public enum ExpedienteToEntity implements Function<ExpedienteDTO, Expediente> {
                 entity.setEstadoRevFinan(
                         CatalogosValoresToEntity.INSTANCE.apply(dto.getEstadoRevFinanDTO()));
             }
+            
+            if (dto.getEstadoConcesionDTO() != null
+                    && dto.getEstadoConcesionDTO().getIdValor() != null) {
+                entity.setEstadoConcesion(
+                        CatalogosValoresToEntity.INSTANCE.apply(dto.getEstadoConcesionDTO()));
+            }
+            
 
             if (dto.getEstadoRevContratoDTO() != null
                     && dto.getEstadoRevContratoDTO().getIdValor() != null) {

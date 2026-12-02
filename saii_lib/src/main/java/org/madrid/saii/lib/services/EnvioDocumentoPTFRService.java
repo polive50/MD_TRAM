@@ -34,5 +34,15 @@ public interface EnvioDocumentoPTFRService extends BaseService<EnvioDocumentoPTF
     List<EnvioDocumentoPTFR> buscarEnvioDocPtfrPorIdEnvioDocPtfrPadre(int index, int pageSize,
             Object filtros, Object orden, Integer idEnvioDocPtfrPadre)
             throws ServiceException;
+    
+    /**
+     * Cuenta el total de registros asociados a un documento PTFR padre.
+     * 
+     * @param filtros
+     * @param idEnvioDocPtfrPadre
+     * @return total de registros
+     * @throws ServiceException
+     */
+    int countEnvioDocPtfrPorIdEnvioDocPtfrPadre(Object filtros, Integer idEnvioDocPtfrPadre) throws ServiceException;
 
 }

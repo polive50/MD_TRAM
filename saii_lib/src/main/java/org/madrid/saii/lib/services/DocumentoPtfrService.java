@@ -198,6 +198,12 @@ public interface DocumentoPtfrService
     Boolean consultarDocumentoPortafirmaPorTramite(Integer idExpediente, Integer idTramite) throws ServiceException;
 
     void procesarConsultarRespuestaAyuda() throws ServiceException;
+
+    /** VMM 30/11/26 MD-3287: falta de respuesta a la aceptacion/alegacion provisional (resolucion conjunta) */
+    void procesarFaltaRespuestaAceptacionProvisional() throws ServiceException;
+
+    /** VMM 30/11/26 MD-3287: falta de respuesta a la aceptacion en la resolucion definitiva (resolucion conjunta) */
+    void procesarFaltaRespuestaAceptacionDefinitiva() throws ServiceException;
     
     /**
      * 
@@ -282,6 +288,12 @@ public interface DocumentoPtfrService
      */
     List<Integer> obtenerTramitesResolucionEnviados(Integer idConvocatoria)
             throws ServiceException;
+
+    /**
+     * VMM 30/11/26 MD-3321: indica si ya se ha enviado la resolucion provisional de la convocatoria
+     * (envio padre, ID_DOC_PTFR_PADRE = 0, del tramite Resolucion Convocatoria Provisional 420)
+     */
+    boolean existeResolucionProvisionalEnviada(Integer idConvocatoria) throws ServiceException;
     
     /**
      * Comrpueba si los destinatarios están dados de alta en NOTE

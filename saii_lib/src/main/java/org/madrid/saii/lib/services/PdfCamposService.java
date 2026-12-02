@@ -26,6 +26,18 @@ public interface PdfCamposService {
      */
     HashMap<String, String> rellenarCampos(ExpedienteDTO dto) throws ServiceException;
 
+    /**
+     * Igual que {@link #rellenarCampos(ExpedienteDTO)}, pero permitiendo indicar si la fecha
+     * del campo "fechaTexto" debe ser la fecha de firma en EREG del expediente (conFechaFirma
+     * a true) en lugar de la fecha actual.
+     *
+     * @param dto the dto
+     * @param conFechaFirma si true, usa la fecha de firma en EREG del expediente en lugar de la fecha actual
+     * @return HashMap<String, String>
+     * @throws ServiceException the service exception
+     */
+    HashMap<String, String> rellenarCampos(ExpedienteDTO dto, boolean conFechaFirma) throws ServiceException;
+
     HashMap<String, String> rellenarCamposJustec(ExpedienteDTO dto, ImpresoDTO impresoFormulario,List<ExpedienteDocDTO> listaExpedienteDocDTO)
             throws ServiceException;
     

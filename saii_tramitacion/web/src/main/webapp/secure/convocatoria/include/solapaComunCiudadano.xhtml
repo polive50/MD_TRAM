@@ -21,11 +21,19 @@
             sortMode="single" reflow="true" pijama="true" export="false">
             <atlasp:columnaListaPaginada label="#{bundle['convocatorias.detalle.solicitudes.expedientes.comunicaciones.label.revision']}" filtrable="false" order="false" exportable="false" width="5%">
                 <ui:define name="value">
+<!--                     <p:selectBooleanCheckbox value="#{item.revisada}" -->
+<!--                         disabled="#{convocatoriasBean.modoConsulta or expedienteBean.expedienteDTO.modoConsulta}"> -->
+<!--                         <p:ajax process="@this" update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas:panelComunCiudadano" -->
+<!--                             listener="#{comunCiudadanoBean.cambiarRevision(item, item.revisada)}" /> -->
+<!--                     </p:selectBooleanCheckbox> -->
+
                     <p:selectBooleanCheckbox value="#{item.revisada}"
                         disabled="#{convocatoriasBean.modoConsulta or expedienteBean.expedienteDTO.modoConsulta}">
-                        <p:ajax process="@this" update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas:panelComunCiudadano"
+                        <p:ajax process="@this"
+                            update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas"
                             listener="#{comunCiudadanoBean.cambiarRevision(item, item.revisada)}" />
                     </p:selectBooleanCheckbox>
+
                 </ui:define>
             </atlasp:columnaListaPaginada>
             <atlasp:columnaListaPaginada label="#{bundle['convocatorias.detalle.solicitudes.expedientes.comunicaciones.label.tipoNotificacion']}" filtrable="false" order="false" exportable="false">
@@ -70,6 +78,12 @@
                         tipoBoton="btn-link" ajax="true" process="@this"
                         action="#{comunCiudadanoBean.alternarDocumentos(item)}"
                         update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas:panelComunCiudadano" />
+                    <atlasp:button
+                        value="#{bundle['comunicacionCiudadano.descarga.todos']}"
+                        alt="#{bundle['comunicacionCiudadano.descarga.todos']}"
+                        title="#{bundle['comunicacionCiudadano.descarga.todos']}"
+                        icon="fas fa-download" tipoBoton="btn-link" ajax="false" immediate="true"
+                        action="#{comunCiudadanoBean.descargarTodos(item)}" />
                     <p:outputPanel rendered="#{comunCiudadanoBean.idComunicacionDesplegada == item.idNotificacion}">
                         <p:dataTable var="documentoComunicacion" value="#{comunCiudadanoBean.documentosComunicacionDesplegada}"
                             styleClass="atlas-lp" emptyMessage="#{bundle['convocatorias.detalle.solicitudes.expedientes.comunicaciones.documentos.lista.vacia']}">
@@ -142,7 +156,7 @@
                 <h:panelGroup layout="block" style="width:95%">
                     <!-- VMM 30/10/26 MD-3199: se usa atlasp:calendario (como en el resto de pantallas): trae el icono del calendario
                          y un campo de tamaño reducido. El style sube el z-index del desplegable para que no quede detras de la modal -->
-                    <style>.ui-datepicker { z-index: 100000 !important; }</style>
+                    <!-- VMM 30/11/26 Sonar SJ131: el z-index del desplegable (.ui-datepicker) esta en css/saii_tramitacion.css -->
                     <atlasp:calendario id="fechaFirmaComunicacionCiudadano"
                         value="#{comunCiudadanoBean.nuevaComunicacion.fcFirmaEreg}"
                         datePattern="dd/MM/yyyy" enableManualInput="true" mask="99/99/9999" />
@@ -172,7 +186,7 @@
             <atlasp:button value="#{bundle['popup.guardar']}" alt="#{bundle['convocatorias.detalle.solicitudes.expedientes.comunicaciones.guardar']}" title="#{bundle['convocatorias.detalle.solicitudes.expedientes.comunicaciones.guardar']}"
                 icon="fas fa-save" tipoBoton="btn-success" ajax="false"
                 action="#{comunCiudadanoBean.guardarComunicacion}"
-                update="panelNuevaComunicacionCiudadano panelComunCiudadano"
+                update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas"
                 onclick="atlas.ui.Loading.showLoad('appLoading')"
                 oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
             <atlasp:button value="#{bundle['popup.cerrar']}" alt="#{bundle['popup.cerrar']}" title="#{bundle['popup.cerrar']}"

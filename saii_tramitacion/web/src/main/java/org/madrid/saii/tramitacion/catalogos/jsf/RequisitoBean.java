@@ -1558,7 +1558,7 @@ public class RequisitoBean extends CatalogoBean<ExpedienteReq, Integer> {
         try {
             ExpedienteDTO exp = this.expedienteService.buscarId(this.idExpediente);
             
-            List<ExpedienteDocDTO> listaDocs = exp.getListExpedienteDocDTO();
+            List<ExpedienteDocDTO> listaDocs = exp.getLstExpedienteDocDTO();
 
             Integer idEstadoRevisionOk = utilConstantes.getGlobalCatalogosValores()
                     .get(Constantes.EstadoDocumento.REVISION_OK);
@@ -1574,15 +1574,16 @@ public class RequisitoBean extends CatalogoBean<ExpedienteReq, Integer> {
                     .collect(Collectors.toList());
 
 
-            boolean todosEnRevisionOk = !docsTramiteActivos.isEmpty() && docsTramiteActivos.stream()
-                    .allMatch(f -> f.getEstadoDTO() != null 
-                            && idEstadoRevisionOk.equals(f.getEstadoDTO().getIdValor()));
+            if (docsTramiteActivos != null && !docsTramiteActivos.isEmpty()) {
+                boolean todosEnRevisionOk = docsTramiteActivos.stream()
+                        .allMatch(f -> f.getEstadoDTO() != null 
+                                && idEstadoRevisionOk.equals(f.getEstadoDTO().getIdValor()));
 
-
-            if (!todosEnRevisionOk) {
-                AtlasMessageUtils.addWarnMessageFromBundle(
-                        ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_DOCUMENTOS_PENDIENTES_SUBSANACION);
-                return;
+                if (!todosEnRevisionOk) {
+                    AtlasMessageUtils.addWarnMessageFromBundle(
+                            ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_DOCUMENTOS_PENDIENTES_SUBSANACION);
+                    return;
+                }
             }
 
             // 4. Si la validación se cumple, se finaliza el proceso de revisión

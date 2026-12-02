@@ -408,7 +408,17 @@ public class Convocatoria implements Serializable {
      * Representa el indicador de Resolución Provisional de Desistimiento (S/N)
      */
     private String itResProvDesistimiento;
-    
+
+    /**
+     * VMM 27/11/26 MD-3309: indicador de aceptacion tras la resolucion provisional (S/N), solo resolucion conjunta
+     */
+    private String itAceptaProv;
+
+    /**
+     * VMM 27/11/26 MD-3309: indicador de notificacion de la propuesta de resolucion definitiva al solicitante (S/N)
+     */
+    private String itNotifResDef;
+
     
     
 
@@ -468,6 +478,7 @@ public class Convocatoria implements Serializable {
                 .append(this.itDetalleJusEco).append(this.idAceptacionDesistimientoAyuda)
                 .append(this.itEntidadCerrada).append(this.itAyudaCalculada)
                 .append(this.itResProvConcDeneg).append(this.itResProvExclusion).append(this.itResProvDesistimiento)
+                .append(this.itAceptaProv).append(this.itNotifResDef)
                 .toHashCode();
 
     }
@@ -559,6 +570,8 @@ public class Convocatoria implements Serializable {
                 .append(this.itResProvConcDeneg, castObj.itResProvConcDeneg)
                 .append(this.itResProvExclusion, castObj.itResProvExclusion)
                 .append(this.itResProvDesistimiento, castObj.itResProvDesistimiento)
+                .append(this.itAceptaProv, castObj.itAceptaProv)
+                .append(this.itNotifResDef, castObj.itNotifResDef)
                 .isEquals();
 
     }
@@ -1787,6 +1800,42 @@ public class Convocatoria implements Serializable {
      */
     public void setItResProvDesistimiento(String itResProvDesistimiento) {
         this.itResProvDesistimiento = itResProvDesistimiento;
+    }
+
+    /**
+     * VMM 27/11/26 MD-3309
+     * @return Devuelve el valor del campo itAceptaProv
+     */
+    @Column(name = "IT_ACEPTA_PROV", nullable = true)
+    public String getItAceptaProv() {
+        return this.itAceptaProv;
+    }
+
+    /**
+     * Establece el valor del campo itAceptaProv
+     *
+     * @param itAceptaProv El valor a establecer
+     */
+    public void setItAceptaProv(String itAceptaProv) {
+        this.itAceptaProv = itAceptaProv;
+    }
+
+    /**
+     * VMM 27/11/26 MD-3309
+     * @return Devuelve el valor del campo itNotifResDef
+     */
+    @Column(name = "IT_NOTIF_RES_DEF", nullable = true)
+    public String getItNotifResDef() {
+        return this.itNotifResDef;
+    }
+
+    /**
+     * Establece el valor del campo itNotifResDef
+     *
+     * @param itNotifResDef El valor a establecer
+     */
+    public void setItNotifResDef(String itNotifResDef) {
+        this.itNotifResDef = itNotifResDef;
     }
 
    

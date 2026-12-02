@@ -50,6 +50,16 @@ public enum ConvocatoriaToEntity implements Function<ConvocatoriaDTO, Convocator
             entity.setItResProvDesistimiento(Boolean.TRUE.equals(dto.getItResProvDesistimiento())
                     ? Constantes.AfirmacionNegacion.S
                     : Constantes.AfirmacionNegacion.N);
+
+            // VMM 27/11/26 MD-3309
+            entity.setItAceptaProv(Boolean.TRUE.equals(dto.getItAceptaProv())
+                    ? Constantes.AfirmacionNegacion.S
+                    : Constantes.AfirmacionNegacion.N);
+
+            // marcado por defecto: solo se guarda N si se ha desmarcado expresamente
+            entity.setItNotifResDef(Boolean.FALSE.equals(dto.getItNotifResDef())
+                    ? Constantes.AfirmacionNegacion.N
+                    : Constantes.AfirmacionNegacion.S);
             
             // Realizamos las siguientes comparaciones y asignaciones para
             // evitar el error "references an unsaved transient instance "

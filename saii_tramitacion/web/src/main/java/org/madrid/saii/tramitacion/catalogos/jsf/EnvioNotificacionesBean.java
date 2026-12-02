@@ -3,10 +3,12 @@ package org.madrid.saii.tramitacion.catalogos.jsf;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import javax.annotation.PostConstruct;
 import javax.faces.model.SelectItem;
@@ -15,12 +17,14 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.madrid.saii.lib.dao.ExpedienteDAO;
 import org.madrid.saii.lib.dao.ExpedienteHistDAO;
+import org.madrid.saii.lib.domain.CatalogosValores;
 import org.madrid.saii.lib.domain.DocumentoPtfr;
 import org.madrid.saii.lib.domain.EnvioDocumentoPTFR;
 import org.madrid.saii.lib.domain.EnvioNotificacionesPortaFirma;
 import org.madrid.saii.lib.domain.Expediente;
 import org.madrid.saii.lib.domain.Solicitud;
 import org.madrid.saii.lib.dto.CatalogosValoresDTO;
+import org.madrid.saii.lib.dto.ConvocatoriaActDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaComDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaGestorDTO;
@@ -33,10 +37,12 @@ import org.madrid.saii.lib.dto.ExpedienteJusTecDTO;
 import org.madrid.saii.lib.dto.InteresadoDTO;
 import org.madrid.saii.lib.dto.PtfrRecuperaDocFirmadoDTO;
 import org.madrid.saii.lib.dto.SolicitudDTO;
+import org.madrid.saii.lib.dto.converters.CatalogosValoresToEntity;
 import org.madrid.saii.lib.dto.converters.DocumentoPtfrToEntity;
 import org.madrid.saii.lib.dto.converters.EnvioDocumentoPTFRToDTO;
 import org.madrid.saii.lib.dto.converters.ExpedienteToEntity;
 import org.madrid.saii.lib.services.CatalogosValoresService;
+import org.madrid.saii.lib.services.ConvocatoriaActService;
 import org.madrid.saii.lib.services.ConvocatoriaPlaService;
 import org.madrid.saii.lib.services.ConvocatoriaService;
 import org.madrid.saii.lib.services.DocumentoPtfrService;
@@ -305,6 +311,11 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
     @Autowired
     @Qualifier("solicitudService")
     private SolicitudService solicitudService;
+    
+    @Autowired
+    @Qualifier("convocatoriaActService")
+    private ConvocatoriaActService convocatoriaActService;
+
     
     // ////////////////////////////////////////////////////////
     // /////////////////////////////// BEANS
@@ -863,7 +874,6 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
         return lstItem;
     }
 
-
     public void enviarAPortafirmas() {
 
         try {
@@ -893,6 +903,8 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
                             this.documentoBean.setExisteEnvioPtfrSubsanacionEnProceso(Boolean.TRUE);
                         }
                         
+                        // Actualiza los estados de los expedientes (padre e hijos) si es Resolución Provisional
+                        this.actualizarEstadosPropuestaProvisional(docPtfrDTO);
                         
                     } else {
                         AtlasMessageUtils.addErrorMessageFromBundle(
@@ -913,46 +925,156 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
 
     }
     
+    /**
+     * Actualiza ID_ESTADO e ID_PROVISIONAL de los expedientes (padre e hijos)
+     * cuando se envía realmente a Portafirmas la Resolución Provisional de Convocatoria.
+     */
+    private void actualizarEstadosPropuestaProvisional(DocumentoPtfrDTO docPtfrDTO) throws ServiceException {
+        Integer idTramiteProv = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
+
+        if (docPtfrDTO == null || docPtfrDTO.getTramiteDTO() == null
+                || !Objects.equals(idTramiteProv, docPtfrDTO.getTramiteDTO().getIdValor())) {
+            return;
+        }
+
+        // Recopilamos el expediente del registro padre y todos los expedientes hijos vinculados
+        Set<Integer> idsExpedientes = new HashSet<>();
+        if (docPtfrDTO.getIdExpediente() != null) {
+            idsExpedientes.add(docPtfrDTO.getIdExpediente());
+        }
+
+        if (docPtfrDTO.getIdDocumentoPtfr() != null) {
+            List<AtlasFilter> filtrosHijos = new ArrayList<>();
+            filtrosHijos.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+            filtrosHijos.add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOC_PTFR_PADRE,
+                    docPtfrDTO.getIdDocumentoPtfr(), Operador.EQUALS));
+
+            List<DocumentoPtfr> hijos = this.documentoPtfrService.find(filtrosHijos, null);
+            if (hijos != null) {
+                for (DocumentoPtfr hijo : hijos) {
+                    if (hijo.getIdExpediente() != null) {
+                        idsExpedientes.add(hijo.getIdExpediente());
+                    }
+                }
+            }
+        }
+
+        Integer idPendConcedido = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL); // 256
+        Integer idPendDesestimado = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL); // 257
+        Integer idPendReserva = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL); // 258
+        Integer idPendSuspenso = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL); // 1990
+
+        for (Integer idExpediente : idsExpedientes) {
+            ExpedienteDTO expActualizar = this.expedienteService.buscarIdSimple(idExpediente, Boolean.TRUE);
+            if (expActualizar != null && expActualizar.getEstadoComiteDTO() != null) {
+                Integer idEstadoComiteActual = expActualizar.getEstadoComiteDTO().getIdValor();
+                Integer constanteNuevoEstado = null;
+
+                if (Objects.equals(idPendConcedido, idEstadoComiteActual)) {
+                    constanteNuevoEstado = Constantes.EstadoExpediente.APROBADO_PROVISIONAL; // 219
+
+                    if (expActualizar.getConvocatoriaActDTO() != null
+                            && expActualizar.getConvocatoriaActDTO().getIdActor() != null) {
+                        ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService
+                                .buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
+                        SolicitudDTO solicitudDTO = this.solicitudService
+                                .buscarPorExpediente(expActualizar.getIdExpediente());
+
+                        if (convocatoriaActDTO != null) {
+                            this.expedienteService.crearImpresosAceptacionExpdteProv(
+                                    solicitudDTO, convocatoriaActDTO, expActualizar);
+                        }
+                    }
+                } else if (Objects.equals(idPendDesestimado, idEstadoComiteActual)
+                        || Objects.equals(idPendReserva, idEstadoComiteActual)
+                        || Objects.equals(idPendSuspenso, idEstadoComiteActual)) {
+                    constanteNuevoEstado = Constantes.EstadoExpediente.DENEGADO_PROVISIONAL; // 218
+                }
+
+                if (constanteNuevoEstado != null) {
+                    Integer idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores().get(constanteNuevoEstado);
+                    CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
+
+                    expActualizar.setEstadoDTO(nuevoEstadoDTO);
+                    expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
+                    this.expedienteService.guardar(expActualizar);
+                }
+            }
+        }
+    }
+
+    
     public void enviarANote() {
         try {
-            if (this.idConvocatoria != null && !this.lstSeleccionadosNote.isEmpty()) {
+            if (this.idConvocatoria != null && CollectionUtils.isNotEmpty(this.lstSeleccionadosNote)) {
+
+                Set<String> destinatariosNoAbonados = new HashSet<>();
+                List<EnvioDocumentoPTFR> enviosAProcesar = new ArrayList<>();
+
+                // FASE 1: Recopilar y validar TODOS los envíos (individuales y conjuntos: padre + hijos)
                 for (EnvioDocumentoPTFR envio : lstSeleccionadosNote) {
-                    List<String> lstDestinatarios = this.documentoPtfrService
+                    
+                    // 1. Validamos y añadimos siempre el registro seleccionado (tanto si es individual como si es el padre del conjunto)
+                    List<String> noAbonadosPrincipal = this.documentoPtfrService
                             .comprobarAbonados(envio.getidDocumentoPTFR(), envio.getidExpediente());
-                    if (!lstDestinatarios.isEmpty()) {
-                        AtlasMessageUtils.addErrorMessageFromBundleParams(
-                                ConstantesWeb.Err.ENVIO_NOTE_ERROR_DESTINATARIOS,
-                                String.join(", ", lstDestinatarios));
+                    if (CollectionUtils.isNotEmpty(noAbonadosPrincipal)) {
+                        destinatariosNoAbonados.addAll(noAbonadosPrincipal);
                     }
-                    if (lstDestinatarios.isEmpty()) {
-                        this.enviarANote(envio);
-                        DocumentoPtfr docPtfr = this.documentoPtfrService
-                                .find(envio.getidDocumentoPTFR());
-                        if (docPtfr != null && docPtfr.getIdDocPtfrPadre() != null) {
-                            List<AtlasFilter> filtrosPtfr = new ArrayList<>();
-                            filtrosPtfr
-                                    .add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOC_PTFR_PADRE,
-                                            docPtfr.getIdDocumentoPtfr(), Operador.EQUALS));
-                            filtrosPtfr.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA,
-                                    Operador.NULL));
-                            List<DocumentoPtfr> lstDocPtfr = this.documentoPtfrService
-                                    .find(filtrosPtfr, null);
+                    enviosAProcesar.add(envio);
+
+                    // 2. Si es un envío conjunto (cabecera padre con idDocPtfrPadre == 0), validamos y añadimos también sus hijos
+                    DocumentoPtfr docPtfr = this.documentoPtfrService.find(envio.getidDocumentoPTFR());
+                    if (docPtfr != null && Integer.valueOf(0).equals(docPtfr.getIdDocPtfrPadre())) {
+                        List<AtlasFilter> filtrosPtfr = new ArrayList<>();
+                        filtrosPtfr.add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOC_PTFR_PADRE,
+                                docPtfr.getIdDocumentoPtfr(), Operador.EQUALS));
+                        filtrosPtfr.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA,
+                                Operador.NULL));
+
+                        List<DocumentoPtfr> lstDocPtfr = this.documentoPtfrService.find(filtrosPtfr, null);
+                        if (CollectionUtils.isNotEmpty(lstDocPtfr)) {
                             for (DocumentoPtfr docuPtfr : lstDocPtfr) {
-                                EnvioDocumentoPTFR envioDocPtfr = new EnvioDocumentoPTFR();
-                                envioDocPtfr.setidDocumentoPTFR(docuPtfr.getIdDocumentoPtfr());
-                                envioDocPtfr.setidExpediente(docuPtfr.getIdExpediente());
-                                this.enviarANote(envioDocPtfr);
+                                List<String> noAbonadosHijo = this.documentoPtfrService
+                                        .comprobarAbonados(docuPtfr.getIdDocumentoPtfr(), docuPtfr.getIdExpediente());
+                                if (CollectionUtils.isNotEmpty(noAbonadosHijo)) {
+                                    destinatariosNoAbonados.addAll(noAbonadosHijo);
+                                }
+
+                                EnvioDocumentoPTFR envioHijo = new EnvioDocumentoPTFR();
+                                envioHijo.setidDocumentoPTFR(docuPtfr.getIdDocumentoPtfr());
+                                envioHijo.setidExpediente(docuPtfr.getIdExpediente());
+                                enviosAProcesar.add(envioHijo);
                             }
                         }
                     }
+                }
+
+                // Si falta algún destinatario por estar dado de alta en NOTE, mostramos los errores y abortamos TODO
+                if (!destinatariosNoAbonados.isEmpty()) {
+                    for (String destinatario : destinatariosNoAbonados) {
+                        AtlasMessageUtils.addErrorMessageFromBundleParams(
+                                ConstantesWeb.Err.ENVIO_NOTE_ERROR_DESTINATARIOS,
+                                destinatario);
+                    }
+                    return;
+                }
+
+                // FASE 2: Todos los destinatarios (los 12 del conjunto y/o individuales) están abonados -> enviamos
+                for (EnvioDocumentoPTFR envioValido : enviosAProcesar) {
+                    this.enviarANote(envioValido);
                 }
             }
         } catch (ServiceException exc) {
             log.error(exc.toString());
             AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ENVIO_NOTE_INCORRECTO);
         }
-
     }
+
     
     private void enviarANote(EnvioDocumentoPTFR envio) throws ServiceException {
      // GIM 30/08/2024 NUEVO METODO PARA LLAMAR DIRCTEAMENTE A
@@ -1066,6 +1188,22 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
                 this.documentoPtfrService.cambiarEstadoModificacionPresPlazoOtraPublic(
                         docPtfrDTO.getIdPresupuestoModif(),
                         Constantes.EstadoExpedienteResolucion.NOTIFICADO);
+            }
+            
+            if (docPtfrDTO.getTramiteDTO().getIdValor()
+                    .equals(utilConstantes.getGlobalCatalogosValores()
+                            .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO))) {
+                if (expediente.getEstado().getNmConstante().equals(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO)) {
+                    CatalogosValoresDTO concedidoDef = this.catalogosValoresService.buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO);
+                    expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(concedidoDef));
+                    expediente = this.expedienteDAO.merge(expediente);
+                    this.expedienteHistDAO.crearHistorico(expediente, null);
+                } else if (expediente.getEstado().getNmConstante().equals(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO)) {
+                    CatalogosValoresDTO denegadoDef = this.catalogosValoresService.buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO);
+                    expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(denegadoDef));
+                    expediente = this.expedienteDAO.merge(expediente);
+                    this.expedienteHistDAO.crearHistorico(expediente, null);
+                }
             }
 
             AtlasMessageUtils.addInfoMessageFromBundle(
@@ -1325,11 +1463,15 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
         AtlasListAndCount<EnvioDocumentoPTFR> listaDatos = new AtlasListAndCount<>();
         try {
             if (this.envioDocPtfrPadre != null) {
+                Integer idPadre = this.envioDocPtfrPadre.getidDocumentoPTFR();
+                
                 List<EnvioDocumentoPTFR> lista = this.envioDocumentoPtfrService
-                        .buscarEnvioDocPtfrPorIdEnvioDocPtfrPadre(index, pageSize, filtros, orden,
-                                this.envioDocPtfrPadre.getidDocumentoPTFR());
+                        .buscarEnvioDocPtfrPorIdEnvioDocPtfrPadre(index, pageSize, filtros, orden, idPadre);
+                
                 listaDatos.setResultados(lista);
-                listaDatos.setTotal(lista.size());
+                listaDatos.setTotal(this.envioDocumentoPtfrService
+                        .countEnvioDocPtfrPorIdEnvioDocPtfrPadre(filtros, this.envioDocPtfrPadre.getidDocumentoPTFR()));
+
             }
         } catch (Exception e) {
             log.error(e.getMessage());

@@ -52,6 +52,10 @@ public class PropuestaResolucionDTO implements Serializable {
 
     /** Código del requisito que no cumple. */
     private String codigoMotivo;
+    
+    private Integer idEstado;
+    
+    private Double ayudaConcedida;
 
     /**
      * Constructor con los datos mostrados en el listado.
@@ -84,6 +88,18 @@ public class PropuestaResolucionDTO implements Serializable {
         this.numeroExpediente = numeroExpediente;
         this.estadoExpediente = estadoExpediente;
         this.nif = nif;
+    }
+
+    public PropuestaResolucionDTO(Integer idExpediente, String linea,
+            String nombreEmpresa, String numeroExpediente, String estadoExpediente, String nif,
+            Integer idEstado) {
+        this.idExpediente = idExpediente;
+        this.linea = linea;
+        this.nombreEmpresa = nombreEmpresa;
+        this.numeroExpediente = numeroExpediente;
+        this.estadoExpediente = estadoExpediente;
+        this.nif = nif;
+        this.idEstado = idEstado;
     }
 
 }

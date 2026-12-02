@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -277,6 +278,11 @@ public class PdfCamposServiceImpl implements PdfCamposService {
 
     @Override
     public HashMap<String, String> rellenarCampos(ExpedienteDTO dto) throws ServiceException {
+        return this.rellenarCampos(dto, false);
+    }
+
+    @Override
+    public HashMap<String, String> rellenarCampos(ExpedienteDTO dto, boolean conFechaFirma) throws ServiceException {
 
         HashMap<String, String> hamCampos = new HashMap<>();
 
@@ -1292,6 +1298,9 @@ public class PdfCamposServiceImpl implements PdfCamposService {
 
             // Rellenamos los datos del lugar y fecha
             LocalDate localDate = LocalDate.now();
+            if (conFechaFirma && dto.getFcFirma() != null) {
+                localDate = dto.getFcFirma().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            }
             //SimpleDateFormat sdfrmt = new SimpleDateFormat(Constantes.Utiles.FORMATO_FECHA);
 
             String lugar = "Madrid";
@@ -2912,15 +2921,28 @@ public class PdfCamposServiceImpl implements PdfCamposService {
                         } else if (bloqueComponente.getComponenteDTO().getTipoDocumentoDTO() != null
                                 && bloqueComponente.getComponenteDTO().getTipoDocumentoDTO().getIdValor() != null) {
                             // Es un bloque de documentación
-                            
+
                             nombreCampo = "chk_" + nombreCampo + "_doc_1";
 
-                            // Buscamos el expedienteDoc
+                            // Dato (fila) concreto al que pertenece este documento, para no
+                            // confundirlo con el de otra fila que comparta el mismo bloqueComponente
+                            Integer idDatoFila = (bloqueComponente.getDatos() != null
+                                    && bloqueComponente.getDatos().size() > i
+                                    && bloqueComponente.getDatos().get(i) != null)
+                                            ? bloqueComponente.getDatos().get(i).getIdDato()
+                                            : null;
+
+                            // Buscamos el expedienteDoc de esta fila. Si no se puede determinar el
+                            // dato de la fila (campo no repetible), mantenemos la búsqueda solo por
+                            // bloqueComponente, ya que en ese caso solo existe una fila posible.
                             Optional<ExpedienteDocDTO> expedienteDocDTO = dto
                                     .getListaDocAceptacionAyuda().stream()
                                     .filter(x -> x.getBloqueComponenteDTO() != null && x
                                             .getBloqueComponenteDTO().getIdBloqueComponente()
                                             .equals(bloqueComponente.getIdBloqueComponente()))
+                                    .filter(x -> idDatoFila == null
+                                            || (x.getDatoDTO() != null
+                                                    && idDatoFila.equals(x.getDatoDTO().getIdDato())))
                                     .findFirst();
 
                             if (expedienteDocDTO.isPresent()) {

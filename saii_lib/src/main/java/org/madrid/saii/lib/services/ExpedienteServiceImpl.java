@@ -78,6 +78,7 @@ import org.madrid.saii.lib.dto.BloqueComponenteDTO;
 import org.madrid.saii.lib.dto.BloqueDTO;
 import org.madrid.saii.lib.dto.CatalogoDTO;
 import org.madrid.saii.lib.dto.CatalogosValoresDTO;
+import org.madrid.saii.lib.dto.ComisionSeleccionDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaActDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaDTO;
 import org.madrid.saii.lib.dto.ConvocatoriaReqDTO;
@@ -1209,7 +1210,14 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                 // de la coleccion lazy BloqueComponente.lstDato (mapeada solo por idBloqueComponente, SIN
                 // filtrar por expediente - ese componente se reutiliza en el formulario de muchos expedientes
                 // distintos), mostrando el dato de un expediente aleatorio en vez del de este expediente
-                || Boolean.TRUE.equals(bloqueDTO.getEsTipoIntensidadAyuda())) {
+                || Boolean.TRUE.equals(bloqueDTO.getEsTipoIntensidadAyuda())
+                // Sin este flag, para un bloque de tipo multiregistro rellenarValoresNoRelacionables
+                // nunca se ejecuta, y bloqueComponenteDTO.datos se queda con el valor "de fábrica" sin
+                // filtrar: la lista completa de DatoDTO de ese componente (BloqueComponenteToDTO),
+                // incluyendo filas dadas de baja (fc_baja_fila != null) al borrar un registro del
+                // multiregistro en pantalla. El PDF de la solicitud presentada las acababa imprimiendo
+                // igualmente.
+                || Boolean.TRUE.equals(bloqueDTO.getEsTipoMultiregistro())) {
 
             for (BloqueComponenteDTO bloqueComponenteDTO : bloqueDTO
                     .getLstBloqueComponenteDTO()) {
@@ -1401,6 +1409,12 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                 lstDatos.add(datosBloqueComponente.get(0));
                 // normalizamos coma/punto para que el campo no muestre/falle con el formato incorrecto
                 Utils.normalizarSeparadorDecimalDatos(lstDatos);
+            }
+
+            else if (Boolean.TRUE.equals(bloqueDTO.getEsTipoMultiregistro())) {
+                // Multiregistro: una fila por cada DatoDTO activo (ya filtrados por baja arriba y
+                // ordenados por nmFila), igual que se hace para el resto de bloques de tipo texto/listado.
+                lstDatos.addAll(datosBloqueComponente);
             }
 
             // Guardamos los datos en el bloqueComponente
@@ -2613,8 +2627,14 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                 && (
                     (tipoResolModalidad.getCdTipoResolucion().equals(Constantes.TipoResolucionModalidad.RESOLUCION_CONJUNTA)
                         && convocatoria.getIdEstado() != null
-                        && utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoConvocatoria.RESUELTA)
+                        && ((utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoConvocatoria.RESUELTA)
                             .equals(convocatoria.getIdEstado().getIdValor()))
+                          ||(expedienteDTO.getEstadoDTO() != null
+                                && expedienteDTO.getEstadoDTO().getIdValor().equals(utilConstantes.getGlobalCatalogosValores()
+                                        .get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL)))
+                           )
+                        
+                        )
                     ||
                     (tipoResolModalidad.getCdTipoResolucion().equals(Constantes.TipoResolucionModalidad.RESOLUCION_INDIVIDUAL)
                         && expedienteDTO.getEstadoDTO() != null
@@ -3371,9 +3391,47 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                          }
 
                     }
-                        
+
+                } else if (expFiltroDTO.getTipoResolModalidadConvocatoria() != null
+                        && expFiltroDTO.getTipoResolModalidadConvocatoria().equalsIgnoreCase("C")
+                        && expFiltroDTO.getEstadoDTO().getNmConstante()
+                                .equals(Constantes.EstadoExpediente.APROBADO_PROVISIONAL)) {
+                    // mostrar formulario aceptación - modalidad resolución conjunta
+                    boolean mostrarAceptacionAyuda = false;
+                    boolean mostrarAlertaAceptacionAyuda = false;
+                    List<Integer> lstTramites = new ArrayList<>();
+                    lstTramites.add(utilConstantes.getGlobalCatalogosValores()
+                            .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL));
+
+                    List<DocumentoPtfrDTO> lstDocumentoPtfrDTO = documentoPtfrDAO
+                            .obtenerPorExpedienteYTramites(expFiltroDTO.getIdExpediente(),
+                                    lstTramites);
+                    for (DocumentoPtfrDTO docPtfrDTO : lstDocumentoPtfrDTO) {
+                        if (Utils.fechasEntreRango(
+                                        docPtfrDTO.getFcIniPlazoSubsanacion(),
+                                        docPtfrDTO.getFcFinPlazoSubsanacion())
+                                        .equals(Boolean.TRUE)) {
+                            mostrarAceptacionAyuda = true;
+                            expFiltroDTO.setFcIniAceptacion(docPtfrDTO.getFcIniPlazoSubsanacion());
+                            expFiltroDTO.setFcFinAceptacion(docPtfrDTO.getFcFinPlazoSubsanacion());
+
+                        } else if (Objects.nonNull(docPtfrDTO.getFcEnvioNote()) && Objects.isNull(docPtfrDTO.getFcIniPlazoSubsanacion())) {
+                            notificacionNoteLeido = "N";
+                            mostrarAceptacionAyuda = false;
+                            estadoNote = docPtfrDTO.getCdEstadoNote();
+                            mostrarAlertaAceptacionAyuda = true;
+
+                        }
+
+                    }
+
+                    expFiltroDTO.setMostrarAceptacionAyuda(mostrarAceptacionAyuda);
+                    expFiltroDTO.setLeidoNotificacionNote(notificacionNoteLeido);
+                    expFiltroDTO.setMostrarAlertaAceptacionAyuda(mostrarAlertaAceptacionAyuda);
+                    expFiltroDTO.setEstadoNote(estadoNote);
+
                 }
-                
+
                 if (expFiltroDTO.getEstadoDTO().getNmConstante().equals(Constantes.EstadoExpediente.PENDIENTE_SUBSANACION_REQUISITOS)) {
                         List<ExpedienteDocDTO> listaDocSubsanar = obtenerDocumentosSubsanar(
                             expFiltroDTO.getIdExpediente());
@@ -3490,8 +3548,10 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                     List<Integer> lstTramites = new ArrayList<>();
                     if (expFiltroDTO.getEstadoDTO().getNmConstante().equals(Constantes.EstadoExpediente.APROBADO_PROVISIONAL)) {
                         lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION_PROVISIONAL));
+                        lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL));
                     } else if (expFiltroDTO.getEstadoDTO().getNmConstante().equals(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL)) {
                         lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.DENEGACION_PROVISIONAL));
+                        lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL));
                     }else if (expFiltroDTO.getEstadoDTO().getNmConstante().equals(Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL)) {
                         lstTramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_DESISTIMIENTO_PROVISIONAL));
                     }else if (expFiltroDTO.getEstadoDTO().getNmConstante().equals(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL)) {
@@ -7659,6 +7719,14 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                 estadoResolucionPendiente = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROVISIONAL);
             }else {
                 estadoResolucionPendiente = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO);
+                
+                if (convoDto != null && convoDto.getIdTipoModalidad() != null && convoDto.getIdTipoModalidad().getTipoResolModalidad() != null
+                        && Constantes.TipoResolucionModalidad.RESOLUCION_INDIVIDUAL.equals(convoDto.getIdTipoModalidad().getTipoResolModalidad().getCdTipoResolucion())) {
+                    dto.setBAvisoResolucion(Boolean.TRUE);
+                } else {
+                    dto.setBAvisoResolucion(Boolean.FALSE);
+                }
+                
             }
             
             dto = this.cambiarEstado(dto.getIdExpediente(), estadoResolucionPendiente,  null);
@@ -10179,7 +10247,7 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                 if(expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL))) {
                     
                     if (Boolean.TRUE.equals(esConjunta)) {
-                        this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), null);  
+                        this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), null);  
                     }else {
                         this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), null);  
                     }
@@ -10187,7 +10255,7 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                 }else if( expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL))) {
                     
                     if (Boolean.TRUE.equals(esConjunta)) {
-                        this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO), null);  
+                        this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO), null);  
                     }else {
                         this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL), null);  
                     }                                         
@@ -10921,7 +10989,13 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
 public ExpedienteDTO guardarDatosBloquesMultiregistro(List<BloqueDTO> listaBloquesDTO,
         List<ExpedienteDocDTO> lstExpedienteDoc)
         throws ServiceException {
-   DatoDTO datoDocmento= null;
+   // Guardamos, para cada idBloqueComponente de la fila que se está guardando, el DatoDTO
+   // correspondiente. Antes se usaba una única variable reasignada en cada iteración, de forma
+   // que cuando había más de un bloqueComponente de tipo documento en la misma fila, solo se
+   // conservaba el último dato guardado y TODOS los documentos de la fila (de cualquier bloque
+   // de tipo documento) se enlazaban (y reasignaban de idBloqueComponente) a ese único dato,
+   // mezclando los documentos entre columnas distintas.
+   Map<Integer, DatoDTO> datosPorBloqueComponente = new HashMap<>();
    Integer idExpediente=null;
     for (BloqueDTO bloqueDTO : listaBloquesDTO) {
         for (BloqueComponenteDTO bloqueComponenteDTO : bloqueDTO
@@ -10929,45 +11003,54 @@ public ExpedienteDTO guardarDatosBloquesMultiregistro(List<BloqueDTO> listaBloqu
            if(bloqueComponenteDTO.getDatos() != null && !bloqueComponenteDTO.getDatos().isEmpty()){
                ExpedienteDTO expedienteDTO =bloqueComponenteDTO.getDatos().get(0).getExpedienteDTO();
                idExpediente=expedienteDTO.getIdExpediente();
+               DatoDTO datoGuardado = null;
                for(DatoDTO dato:bloqueComponenteDTO.getDatos()) {
                    dato.setExpedienteDTO(expedienteDTO);
                    if (Objects.isNull(dato.getIdBloqueComponente())) {
                        dato.setIdBloqueComponente(bloqueComponenteDTO.getIdBloqueComponente());
                    }
-                   
+
                    if (dato.getIdDato() == null) {
                        dato.setCdUsuAlta(Utils.valorAuditoria(expedienteDTO.getInteresadoDTO().getCdNumIden()));
                        dato.setFcAltaFila(new Date());
                    }
-                   
-                   datoDocmento= this.datoService.guardar(dato);
+
+                   datoGuardado = this.datoService.guardar(dato);
                }
               this.getDao().flush();
-               
+              if (datoGuardado != null) {
+                  datosPorBloqueComponente.put(bloqueComponenteDTO.getIdBloqueComponente(), datoGuardado);
+              }
+
               // this.rellenarDatosMultiregistro(expedienteDTO, bloqueDTO, bloqueComponenteDTO);
            }
-           
+
         }
     }
-    
+
     if( !lstExpedienteDoc.isEmpty()){
       for(ExpedienteDocDTO doc:lstExpedienteDoc) {
-          if(doc.getIdExpedienteDoc() != null && doc.getCdFica() != null) {
-              doc.setDatoDTO(datoDocmento);
-              BloqueComponenteDTO bloqueComponenteDTO = new BloqueComponenteDTO();
-              bloqueComponenteDTO.setIdBloqueComponente(datoDocmento.getIdBloqueComponente());
-              doc.setBloqueComponenteDTO(bloqueComponenteDTO);
-              this.expedienteDocService.getDao().update(ExpedienteDocToEntity.INSTANCE.apply(doc));
-              this.expedienteDocService.getDao().flush();
+          // Solo enlazamos documentos todavía huérfanos (sin dato asignado) de la fila que se
+          // está guardando ahora mismo, y únicamente con el dato de SU PROPIO bloqueComponente
+          // (columna de documento), para no tocar documentos ya enlazados de filas anteriores
+          // ni mezclarlos con los de otra columna de documento distinta.
+          if(doc.getIdExpedienteDoc() != null && doc.getCdFica() != null && doc.getDatoDTO() == null
+              && doc.getBloqueComponenteDTO() != null && doc.getBloqueComponenteDTO().getIdBloqueComponente() != null) {
+              DatoDTO datoDocmento = datosPorBloqueComponente.get(doc.getBloqueComponenteDTO().getIdBloqueComponente());
+              if (datoDocmento != null) {
+                  doc.setDatoDTO(datoDocmento);
+                  this.expedienteDocService.getDao().update(ExpedienteDocToEntity.INSTANCE.apply(doc));
+                  this.expedienteDocService.getDao().flush();
+              }
           }
-           
+
       }
-       
+
     }
-      
+
     return this.buscarId(idExpediente);
-    
-   
+
+
 }
 
            
@@ -11092,12 +11175,20 @@ private void rellenarDatosMultiregistro(ExpedienteDTO dto, BloqueDTO bloqueDTO,
 
     bloqueComponenteDTO.getDatos().add(new DatoDTO());
 
+    // bloqueComponenteDTO.getDatos() venía de BloqueComponenteToDTO con el mapeo directo de
+    // entity.getLstDato() SIN filtrar por fc_baja_fila (ni por fila), así que si más abajo nos
+    // saltábamos este bloque (p.ej. porque se acababa de borrar la única fila activa de este
+    // componente, dejando datosBloqueComponente vacío) el componente se quedaba con esos datos
+    // de baja sin filtrar, y la fila borrada volvía a aparecer al recargar. Declaramos lstDatos
+    // fuera del if y lo asignamos siempre (línea bloqueComponenteDTO.setDatos más abajo), para
+    // que, aunque no haya datos activos, el componente se quede con la lista ya filtrada
+    // (vacía) en vez de con el mapeo original sin filtrar.
+    List<DatoDTO> lstDatos = new ArrayList<>();
+
     // Si no lo hemos encontrado es porque no es un tipo de
     // dato que se guarde aquí. Lo ignoramos
     if (Boolean.FALSE.equals(datosBloqueComponente.isEmpty())) {
 
-        List<DatoDTO> lstDatos = new ArrayList<>();
-       
         // Obtenemos cuantas filas tiene el bloque tabla
         Integer nmFilasTabla = this.datoService.obtenerFilasTabla(bloqueDTO);
         // Obtenemos cuantas filas hay en el bloque
@@ -11137,22 +11228,30 @@ private void rellenarDatosMultiregistro(ExpedienteDTO dto, BloqueDTO bloqueDTO,
                 
             }
         }
-       
 
-        // Guardamos los datos en el bloqueComponente
-        bloqueComponenteDTO.setDatos(lstDatos);
-        
-        //recuperamos los documentos de multiregistro y lo guardamos en el bloque
+    }
+
+    // Recuperamos los documentos de multiregistro y los guardamos en el bloque. Antes esto
+    // estaba dentro del "if" de arriba, es decir, solo se ejecutaba si este bloqueComponente
+    // (el de tipo documento) tenía su PROPIO DatoDTO activo (datosBloqueComponente no vacío).
+    // Si por lo que fuera ese dato propio no llegaba a existir o a filtrarse como activo, el
+    // bloque se quedaba sin documentos aunque sí tuviera documentos subidos y enlazados, y el
+    // icono de descarga no aparecía. Lo sacamos del "if" y lo condicionamos directamente a que
+    // el bloque sea de tipo documento, para que no dependa de ese dato propio.
+    if (Boolean.TRUE.equals(bloqueDTO.getEsTipoDocumento())) {
         List<ExpedienteDocDTO> listaDocuemntosBloqueComp= this.expedienteDocService.buscarPorExpediente(dto.getIdExpediente());
         if(!listaDocuemntosBloqueComp.isEmpty()) {
             listaDocuemntosBloqueComp= listaDocuemntosBloqueComp.stream().filter(x -> x.getBloqueComponenteDTO() != null && x.getBloqueComponenteDTO().getIdBloqueComponente()
-                    .equals(bloqueComponenteDTO.getIdBloqueComponente()) 
-                    && x.getDatoDTO() !=null && x.getDatoDTO().getIdDato() != null 
+                    .equals(bloqueComponenteDTO.getIdBloqueComponente())
+                    && x.getDatoDTO() !=null && x.getDatoDTO().getIdDato() != null
                     && Objects.isNull(x.getFcBajaFila())).collect(Collectors.toList());
             bloqueComponenteDTO.setDocumentos(this.rellenarDocumentosExpediente(listaDocuemntosBloqueComp));
         }
-        
     }
+
+    // Guardamos los datos en el bloqueComponente (filtrados, sin los dados de baja), siempre,
+    // haya habido datos activos o no.
+    bloqueComponenteDTO.setDatos(lstDatos);
 
 }
 
@@ -13403,6 +13502,60 @@ private ExpedienteDTO generarDatosExpedienteAceptacion(ExpedienteDTO expedienteD
             log.error(e.getMessage());
             throw new ServiceException(Constantes.Error.ERROR_DATA);
         }
+    }
+    
+
+    /**
+     * VMM 18/11/26 MD-3226: graba el resultado y el motivo de la Comision de seleccion
+     * (ID_ESTADO_COMITE y TL_MOTIVO_COMITE); el estado del expediente y el provisional no cambian.
+     */
+    @Override
+    @Transactional(readOnly = false)
+    public void guardarResultadoComision(Integer idConvocatoria,
+            List<ComisionSeleccionDTO> resultados) throws ServiceException {
+        if (idConvocatoria == null || resultados == null || resultados.isEmpty()) {
+            throw new ServiceException(Constantes.Error.ERROR_DATA);
+        }
+        String usuarioAuditoria = UserUtils.getUserName().toUpperCase();
+        Date ahora = new Date();
+        for (ComisionSeleccionDTO resultado : resultados) {
+            Expediente expediente = resultado.getIdExpediente() == null ? null
+                    : this.find(resultado.getIdExpediente());
+            if (expediente == null || expediente.getFcBajaFila() != null
+                    || expediente.getSolicitud() == null
+                    || expediente.getSolicitud().getConvocatoria() == null
+                    || !idConvocatoria.equals(
+                            expediente.getSolicitud().getConvocatoria().getIdConvocatoria())
+                    || resultado.getIdEstadoComite() == null) {
+                log.error("MD-3226 resultado de la Comision no valido: convocatoria {}, expediente {}",
+                        idConvocatoria, resultado.getIdExpediente());
+                throw new ServiceException(Constantes.Error.ERROR_DATA);
+            }
+            // solo se graba el resultado de la Comision: NO cambian ID_ESTADO ni ID_PROVISIONAL
+            expediente.setEstadoComite(new CatalogosValores(resultado.getIdEstadoComite()));
+            expediente.setTlMotivoComite(resultado.getMotivo() == null
+                    || resultado.getMotivo().trim().isEmpty() ? null : resultado.getMotivo().trim());
+            expediente.setCdUsuModif(usuarioAuditoria);
+            expediente.setFcModifFila(ahora);
+            this.insertOrUpdate(expediente);
+            this.expedienteHistDAO.crearHistorico(expediente, null);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = false)
+    public void crearImpresosAceptacionExpdteProv(SolicitudDTO solicitudDTO,
+            ConvocatoriaActDTO convocatoriaActDTO, ExpedienteDTO expedienteDTO)
+            throws ServiceException {
+        this.crearImpresosAceptacionExpdte(solicitudDTO, convocatoriaActDTO, expedienteDTO);
+    }
+    
+    @Override
+    @Transactional(readOnly = false)
+    public void crearImpresosAceptacionExpdteDef(SolicitudDTO solicitudDTO,
+            ConvocatoriaActDTO convocatoriaActDTO, ExpedienteDTO expedienteDTO)
+            throws ServiceException {
+        this.crearImpresosAceptacionExpdte(solicitudDTO, convocatoriaActDTO, expedienteDTO);
     }
     
 }

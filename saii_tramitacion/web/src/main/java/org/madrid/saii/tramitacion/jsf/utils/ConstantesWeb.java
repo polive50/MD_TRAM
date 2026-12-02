@@ -245,6 +245,8 @@ public final class ConstantesWeb {
         
         public static final String REVISION_EXPEDIENTE_DOCUMENTOS_PENDIENTES_ALEGACION = "revision.expediente.estado.alegacion.finalizar.pendiente"; 
         
+        public static final String REVISION_EXPEDIENTE_DOCUMENTOS_PENDIENTES_AYUDA = "revision.expediente.estado.ayuda.finalizar.pendiente"; 
+        
         public static final String REVISION_EXPEDIENTE_ESTADO_ALEGACION_ACEPTAR_OK = "revision.expediente.estado.alegacion.aceptar.ok";
         
         public static final String REVISION_EXPEDIENTE_ESTADO_ALEGACION_ACERTAR_KO = "revision.expediente.estado.alegacion.aceptar.ko";

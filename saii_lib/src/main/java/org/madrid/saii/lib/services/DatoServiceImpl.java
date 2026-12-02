@@ -237,7 +237,11 @@ public class DatoServiceImpl extends BaseServiceImpl<Dato, Integer, DatoDAO>
         datosBloqueComponente = datosBloqueComponente.stream()
                 .filter(f -> Objects.isNull(f.getFcBajaFila())).collect(Collectors.toList());
 
-        bloqueComponenteDTO.getDatos().add(new DatoDTO());
+        // VMM 26/11/26 MD-3303: si el expediente no tiene datos propios en este componente, antes se dejaban
+        // los datos que ya traia el componente (de otros expedientes) y se anadia uno vacio; ahora solo el vacio
+        List<DatoDTO> datosVacio = new ArrayList<>();
+        datosVacio.add(new DatoDTO());
+        bloqueComponenteDTO.setDatos(datosVacio);
 
         // Si no lo hemos encontrado es porque no es un tipo de
         // dato que se guarde aquí. Lo ignoramos

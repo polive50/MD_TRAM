@@ -2189,7 +2189,7 @@ public class ImpresoServiceImpl extends BaseServiceImpl<Impreso, Integer, Impres
                }
                       
                this.informeHelperPdfService.agregarBloqueMultiregistro(writer, document, bloque,
-                       listaSubbloqueDTO, convocatoriaDTO.getFcFinPresentacion());
+                       listaSubbloqueDTO, convocatoriaDTO.getFcFinPresentacion(), convocatoriaDTO);
           }
        } catch (DocumentException e) {
            throw new ServiceException(Constantes.Error.ERROR_CREAR_INFORME, null,

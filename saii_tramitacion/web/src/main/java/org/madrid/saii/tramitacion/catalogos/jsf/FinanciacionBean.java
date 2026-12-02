@@ -1622,100 +1622,316 @@ public class FinanciacionBean {
      * Metodo para finalizar la revisión de la financiación de los presupuestos
      * financiables
      */
+//    public void finalizarRevisionFinan() {
+//        try {
+//            
+//            Boolean noHayErrores = Boolean.TRUE;
+//
+//            noHayErrores = this.validarMaximoMinimo(noHayErrores);
+//
+//            // MD-2788: validacion por fila: un mensaje de error por cada fila con importe modificado sin observacion
+//            if (this.notificarFilasPendientesObservacion()) {
+//                //mostramos el mensaje o lo ocultamos en base al guardado de observaciones
+//                //PrimeFaces.current().ajax().update(this.mensajeAdvertenciaPresup);
+//                return;
+//            }
+//
+//            // VMM 06/10/26 MD-3113: no se finaliza la revision con conceptos de descripcion vacia o repetidos
+//            if (this.notificarConceptosInvalidos()) {
+//                return;
+//            }
+//
+//            //MD-2803: Guardamos concepto y observaciones de todas las filas por si el usuario tabuló
+//            // sin disparar los listeners intermedios de guardarConceptoObservac
+//            List<List<ExpedientePresupDTO>> todasLasListas = Arrays.asList(
+//                    this.lstPresupuestoFinanciable1, this.lstPresupuestoFinanciable2);
+//
+//            //MD-2947: comprobamos que no haya quedado ningun importe nulo
+//            boolean hayImporteNulo = todasLasListas.stream()
+//                    .filter(Objects::nonNull)
+//                    .flatMap(List::stream)
+//                    .filter(Objects::nonNull)
+//                    .map(ExpedientePresupDTO::getLstExpedientePresupMontoDTO)
+//                    .filter(Objects::nonNull)
+//                    .flatMap(List::stream)
+//                    .filter(Objects::nonNull)
+//                    .anyMatch(montoDTO -> Objects.isNull(montoDTO.getNmImporte()));
+//
+//            if (hayImporteNulo) {
+//                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_ERROR_IMPORTE_NULO);
+//                return;
+//            }
+//            
+//            if (Boolean.TRUE.equals(noHayErrores) && Boolean.FALSE.equals(validarErrorPresupFinalizar())) {
+//
+//                for (List<ExpedientePresupDTO> lista : todasLasListas) {
+//                    if (lista != null) {
+//                        for (ExpedientePresupDTO presup : lista) {
+//                            if (presup.getIdExpedientePresup() != null) {
+//                                if (presup.getTlObservacion() != null && StringUtils.isNotBlank(presup.getTlObservacion())) {
+//                                    presup.setPendienteObservacion(Boolean.FALSE);
+//                                }
+//                                this.expedientePresupService.actualizarConceptoObservac(presup);
+//                            }
+//                        }
+//                    }
+//                }
+//
+//                // Guardar las cantidades modificadas en BD y recalcular totales en servidor
+//                if (this.lstPresupuestoFinanciable1 != null && !this.lstPresupuestoFinanciable1.isEmpty()) {
+//                    List<ExpedientePresupDTO> presupuestosSinTotal1 = this.lstPresupuestoFinanciable1.stream()
+//                            .filter(presupuesto -> Objects.nonNull(presupuesto.getIdExpedientePresup()))
+//                            .collect(Collectors.toList());
+//                    this.expedientePresupService.guardar(presupuestosSinTotal1,
+//                            this.montoAyudaConcedida, this.montoAyudaSolicitada,
+//                            this.expedienteBean.getExpedienteDTO());
+//                    this.obtenerPresupuestoFinanciable(1);
+//                }
+//
+//                if (this.lstPresupuestoFinanciable2 != null && !this.lstPresupuestoFinanciable2.isEmpty()) {
+//                    List<ExpedientePresupDTO> presupuestosSinTotal2 = this.lstPresupuestoFinanciable2.stream()
+//                            .filter(presupuesto -> Objects.nonNull(presupuesto.getIdExpedientePresup()))
+//                            .collect(Collectors.toList());
+//                    this.expedientePresupService.guardar(presupuestosSinTotal2,
+//                            this.montoAyudaConcedida2, this.montoAyudaSolicitada,
+//                            this.expedienteBean.getExpedienteDTO());
+//                    this.obtenerPresupuestoFinanciable(2);
+//                }
+//
+//                // VMM 05/11/26 MD-3205: al finalizar se guarda tambien la ayuda concedida (ya topada) para que lo guardado en BD
+//                // coincida con lo que ve el gestor, aunque no haya pulsado Guardar ni cambiado la intensidad
+//                this.guardarAyudaAlFinalizar();
+//
+//                //VMM 28/07/25 MD-1687: Cuando el gestor termine el proceso de revisión el estado será
+//                //”Revisión Financiación OK” (141), una vez en este estado no se permite modificaciones.
+//                ExpedienteDTO dto =  this.expedienteService.cambiarEstadoExpFinan(Constantes.EstadoFinanciacion.REVISION_FINANCIACION_OK, this.expedienteBean.getExpedienteDTO());   
+//                
+//                if (dto != null && utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoFinanciacion.REVISION_FINANCIACION_OK)
+//                        .equals(dto.getEstadoRevFinanDTO().getIdValor())) {
+//                    
+//                    // Calcular si todos los tramites finalizados
+//                    dto = this.expedienteService.calcularTramitesFinalizados(dto);
+//                    
+//                    this.expedienteBean.setExpedienteDTO(dto);
+//                    
+//                    this.validarEstilo();
+//        
+//                    this.esconderBotonFinalizarRevision();
+//                    
+//                    //VMM MD-2234 26/01/26: comprobamos si hay que pasar a modo consulta algunos campos al finalizar ok la revision finan
+//                    this.esModoConsulta();
+//                               
+//                    PrimeFaces.current().ajax().update(this.campoEstadoExpediente);
+//                    PrimeFaces.current().ajax().update(this.formularioFinanciacion);
+//                    PrimeFaces.current().ajax().update(this.solapaFinanciacion);
+//                    
+//                    AtlasMessageUtils.addInfoMessageFromBundle(
+//                            ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_OK);
+//
+//                } else {
+//                    AtlasMessageUtils.addErrorMessageFromBundle(
+//                            ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_KO);
+//                }
+//            }
+//        } catch (Exception e) {
+//            log.error(e.getMessage());
+//            AtlasMessageUtils.addErrorMessageFromBundle(
+//                    ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_KO);
+//        }
+//    }
+    
+    
+    /**
+     * Botón GUARDAR: solo valida y persiste los datos del presupuesto.
+     */
+    public void guardarObservacionPresupuesto() {
+        try {
+            if (this.ejecutarGuardadoPresupuesto()) {
+                AtlasMessageUtils.addInfoMessageFromBundle(
+                        ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_PRESUPUESTO_GRABAR_OK);
+            }
+        } catch (ServiceException e) {
+            AtlasMessageUtils.addErrorMessageFromBundle(
+                    ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_PRESUPUESTO_GRABAR_KO);
+        }
+    }
+
+    /**
+     * Botón FINALIZAR: ejecuta exactamente el mismo guardado/validación que
+     * Guardar y, si todo es correcto, cambia el estado de revisión de
+     * financiación a OK.
+     */
     public void finalizarRevisionFinan() {
         try {
-            
-            Boolean noHayErrores = Boolean.TRUE;
-
-            noHayErrores = this.validarMaximoMinimo(noHayErrores);
-
-            // MD-2788: validacion por fila: un mensaje de error por cada fila con importe modificado sin observacion
-            if (this.notificarFilasPendientesObservacion()) {
-                //mostramos el mensaje o lo ocultamos en base al guardado de observaciones
-                //PrimeFaces.current().ajax().update(this.mensajeAdvertenciaPresup);
+            // 1. Primero ejecutamos exactamente el mismo guardado y
+            // validaciones que el botón Guardar
+            if (!this.ejecutarGuardadoPresupuesto()) {
                 return;
             }
 
-            // VMM 06/10/26 MD-3113: no se finaliza la revision con conceptos de descripcion vacia o repetidos
-            if (this.notificarConceptosInvalidos()) {
+            // 2. Validamos las reglas específicas de cierre (topes por
+            // partida/anualidad/expediente)
+            if (Boolean.TRUE.equals(validarErrorPresupFinalizar())) {
                 return;
             }
 
-            //MD-2803: Guardamos concepto y observaciones de todas las filas por si el usuario tabuló
-            // sin disparar los listeners intermedios de guardarConceptoObservac
-            List<List<ExpedientePresupDTO>> todasLasListas = Arrays.asList(
-                    this.lstPresupuestoFinanciable1, this.lstPresupuestoFinanciable2);
+            // 3. Guardamos la ayuda concedida definitiva (ya topada)
+            this.guardarAyudaAlFinalizar();
 
-            //MD-2947: comprobamos que no haya quedado ningun importe nulo
-            boolean hayImporteNulo = todasLasListas.stream()
-                    .filter(Objects::nonNull)
-                    .flatMap(List::stream)
-                    .filter(Objects::nonNull)
-                    .map(ExpedientePresupDTO::getLstExpedientePresupMontoDTO)
-                    .filter(Objects::nonNull)
-                    .flatMap(List::stream)
-                    .filter(Objects::nonNull)
-                    .anyMatch(montoDTO -> Objects.isNull(montoDTO.getNmImporte()));
+            // 4. Cambiamos el estado a Revisión Financiación OK (141)
+            ExpedienteDTO dto = this.expedienteService.cambiarEstadoExpFinan(
+                    Constantes.EstadoFinanciacion.REVISION_FINANCIACION_OK,
+                    this.expedienteBean.getExpedienteDTO());
 
-            if (hayImporteNulo) {
-                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_ERROR_IMPORTE_NULO);
-                return;
-            }
-            
-            if (Boolean.TRUE.equals(noHayErrores) && Boolean.FALSE.equals(validarErrorPresupFinalizar())) {
+            if (dto != null && utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.EstadoFinanciacion.REVISION_FINANCIACION_OK)
+                    .equals(dto.getEstadoRevFinanDTO().getIdValor())) {
 
-                for (List<ExpedientePresupDTO> lista : todasLasListas) {
-                    if (lista != null) {
-                        for (ExpedientePresupDTO presup : lista) {
-                            if (presup.getIdExpedientePresup() != null) {
-                                if (presup.getTlObservacion() != null && StringUtils.isNotBlank(presup.getTlObservacion())) {
-                                    presup.setPendienteObservacion(Boolean.FALSE);
-                                }
-                                this.expedientePresupService.actualizarConceptoObservac(presup);
-                            }
-                        }
-                    }
-                }
+                dto = this.expedienteService.calcularTramitesFinalizados(dto);
+                this.expedienteBean.setExpedienteDTO(dto);
 
-                // VMM 05/11/26 MD-3205: al finalizar se guarda tambien la ayuda concedida (ya topada) para que lo guardado en BD
-                // coincida con lo que ve el gestor, aunque no haya pulsado Guardar ni cambiado la intensidad
-                this.guardarAyudaAlFinalizar();
+                this.validarEstilo();
+                this.esconderBotonFinalizarRevision();
+                this.esModoConsulta();
 
-                //VMM 28/07/25 MD-1687: Cuando el gestor termine el proceso de revisión el estado será
-                //”Revisión Financiación OK” (141), una vez en este estado no se permite modificaciones.
-                ExpedienteDTO dto =  this.expedienteService.cambiarEstadoExpFinan(Constantes.EstadoFinanciacion.REVISION_FINANCIACION_OK, this.expedienteBean.getExpedienteDTO());   
-                
-                if (dto != null && utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoFinanciacion.REVISION_FINANCIACION_OK)
-                        .equals(dto.getEstadoRevFinanDTO().getIdValor())) {
-                    
-                    // Calcular si todos los tramites finalizados
-                    dto = this.expedienteService.calcularTramitesFinalizados(dto);
-                    
-                    this.expedienteBean.setExpedienteDTO(dto);
-                    
-                    this.validarEstilo();
-        
-                    this.esconderBotonFinalizarRevision();
-                    
-                    //VMM MD-2234 26/01/26: comprobamos si hay que pasar a modo consulta algunos campos al finalizar ok la revision finan
-                    this.esModoConsulta();
-                               
-                    PrimeFaces.current().ajax().update(this.campoEstadoExpediente);
-                    PrimeFaces.current().ajax().update(this.formularioFinanciacion);
-                    PrimeFaces.current().ajax().update(this.solapaFinanciacion);
-                    
-                    AtlasMessageUtils.addInfoMessageFromBundle(
-                            ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_OK);
+                PrimeFaces.current().ajax().update(this.campoEstadoExpediente);
+                PrimeFaces.current().ajax().update(this.formularioFinanciacion);
+                PrimeFaces.current().ajax().update(this.solapaFinanciacion);
 
-                } else {
-                    AtlasMessageUtils.addErrorMessageFromBundle(
-                            ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_KO);
-                }
+                AtlasMessageUtils.addInfoMessageFromBundle(
+                        ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_OK);
+            } else {
+                AtlasMessageUtils.addErrorMessageFromBundle(
+                        ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_KO);
             }
         } catch (Exception e) {
             log.error(e.getMessage());
             AtlasMessageUtils.addErrorMessageFromBundle(
                     ConstantesWeb.Mensajes.REVISION_EXPEDIENTE_ESTADO_FINANCIACION_FINALIZAR_KO);
+        }
+    }
+
+    /**
+     * Lógica común de validación y persistencia de importes, conceptos y
+     * observaciones.
+     */
+    private boolean ejecutarGuardadoPresupuesto() throws ServiceException {
+        
+        this.recalcularTotalesEnMemoriaAntesDeGuardar();
+        
+        Boolean noHayErrores = Boolean.TRUE;
+        noHayErrores = this.validarMaximoMinimo(noHayErrores);
+
+        // Consultar datos originales de BD para exigir observación si cambió
+        // algún importe
+        List<ExpedientePresupDTO> listaOriginalBD1 = this.expedientePresupService
+                .bucarPresupByIdExpAndNmPresup(this.expedienteBean.getIdExpediente(), 1);
+        List<ExpedientePresupDTO> listaOriginalBD2 = this.expedientePresupService
+                .bucarPresupByIdExpAndNmPresup(this.expedienteBean.getIdExpediente(), 2);
+
+        List<String> conceptosInfractores = new ArrayList<>();
+
+        if (this.lstPresupuestoFinanciable1 != null && listaOriginalBD1 != null) {
+            for (ExpedientePresupDTO filaVista : this.lstPresupuestoFinanciable1) {
+                if (filaVista.getTipoFinanciacionDTO() == null
+                        || "TOTAL".equals(filaVista.getTipoFinanciacionDTO().getDsValor())
+                        || filaVista.getIdExpedientePresup() == null) {
+                    continue;
+                }
+                ExpedientePresupDTO filaBD = listaOriginalBD1.stream()
+                        .filter(x -> x != null && x.getIdExpedientePresup() != null
+                                && x.getIdExpedientePresup()
+                                        .equals(filaVista.getIdExpedientePresup()))
+                        .findFirst().orElse(null);
+
+                if (filaBD != null && comprobarSiFilaHaCambiado(filaVista, filaBD)
+                        && StringUtils.isBlank(filaVista.getTlObservacion())) {
+                    noHayErrores = Boolean.FALSE;
+                    String nombrePartida = filaVista.getTipoFinanciacionDTO().getDsValor();
+                    String identificador = Boolean.TRUE.equals(this.esConvocatoriaConceptoPresup)
+                            && StringUtils.isNotBlank(filaVista.getTlConcepto())
+                                    ? nombrePartida + " - " + filaVista.getTlConcepto()
+                                    : nombrePartida;
+                    if (!conceptosInfractores.contains(identificador)) {
+                        conceptosInfractores.add(identificador);
+                    }
+                }
+            }
+        }
+
+        if (this.lstPresupuestoFinanciable2 != null && listaOriginalBD2 != null) {
+            for (ExpedientePresupDTO filaVista : this.lstPresupuestoFinanciable2) {
+                if (filaVista.getTipoFinanciacionDTO() == null
+                        || "TOTAL".equals(filaVista.getTipoFinanciacionDTO().getDsValor())
+                        || filaVista.getIdExpedientePresup() == null) {
+                    continue;
+                }
+                ExpedientePresupDTO filaBD = listaOriginalBD2.stream()
+                        .filter(x -> x != null && x.getIdExpedientePresup() != null
+                                && x.getIdExpedientePresup()
+                                        .equals(filaVista.getIdExpedientePresup()))
+                        .findFirst().orElse(null);
+
+                if (filaBD != null && comprobarSiFilaHaCambiado(filaVista, filaBD)
+                        && StringUtils.isBlank(filaVista.getTlObservacion())) {
+                    noHayErrores = Boolean.FALSE;
+                    String nombrePartida = filaVista.getTipoFinanciacionDTO().getDsValor();
+                    String identificador = Boolean.TRUE.equals(this.esConvocatoriaConceptoPresup)
+                            && StringUtils.isNotBlank(filaVista.getTlConcepto())
+                                    ? nombrePartida + " - " + filaVista.getTlConcepto()
+                                    : nombrePartida;
+                    if (!conceptosInfractores.contains(identificador)) {
+                        conceptosInfractores.add(identificador);
+                    }
+                }
+            }
+        }
+
+        if (!conceptosInfractores.isEmpty()) {
+            AtlasMessageUtils.addErrorMessageFromBundleParams(
+                    ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_OBSERVACION_PRESUP_PENDIENTES,
+                    new Object[] {conceptosInfractores.size(),
+                            String.join(", ", conceptosInfractores) });
+        }
+
+        if (this.notificarConceptosInvalidos()) {
+            noHayErrores = Boolean.FALSE;
+        }
+
+        if (Boolean.TRUE.equals(noHayErrores)) {
+            for (int i = 0; i < this.lstBloque.size(); i++) {
+                List<ExpedientePresupDTO> presupuestosSinTotal = (i == 0
+                        ? this.lstPresupuestoFinanciable1
+                        : this.lstPresupuestoFinanciable2)
+                                .stream()
+                                .filter(presupuesto -> Objects
+                                        .nonNull(presupuesto.getIdExpedientePresup()))
+                                .collect(Collectors.toList());
+
+                boolean hayImporteNulo = presupuestosSinTotal.stream().filter(Objects::nonNull)
+                        .map(ExpedientePresupDTO::getLstExpedientePresupMontoDTO)
+                        .filter(Objects::nonNull).flatMap(List::stream).filter(Objects::nonNull)
+                        .anyMatch(montoDTO -> Objects.isNull(montoDTO.getNmImporte()));
+
+                if (hayImporteNulo) {
+                    AtlasMessageUtils.addErrorMessageFromBundle(
+                            ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_ERROR_IMPORTE_NULO);
+                    return false;
+                }
+
+                // Persistimos cantidades, conceptos y observaciones en BD
+                this.expedientePresupService.guardar(presupuestosSinTotal,
+                        i == 0 ? this.montoAyudaConcedida : this.montoAyudaConcedida2,
+                        this.montoAyudaSolicitada, this.expedienteBean.getExpedienteDTO());
+
+                // Recargamos desde BD para recalcular totales horizontales,
+                // verticales y montoAyudaConcedida
+                this.obtenerPresupuestoFinanciable(i + 1);
+            }
+            return true;
+        } else {
+            PrimeFaces.current().ajax().update(this.mensajeAdvertenciaPresup);
+            return false;
         }
     }
 
@@ -3315,174 +3531,174 @@ public class FinanciacionBean {
     /**
      *
      */
-    public void guardarObservacionPresupuesto() {
-        try {
-//            // MD-2788: validacion por fila: un mensaje de error por cada fila con importe modificado sin observacion
+//    public void guardarObservacionPresupuesto() {
+//        try {
+////            // MD-2788: validacion por fila: un mensaje de error por cada fila con importe modificado sin observacion
+////            Boolean noHayErrores = Boolean.TRUE;
+////            if (this.notificarFilasPendientesObservacion()) {
+////                noHayErrores = Boolean.FALSE;
+////            }
+////
+////            // VMM 06/10/26 MD-3113: no se guardan conceptos con la descripcion vacia ni repetidos
+////            if (this.notificarConceptosInvalidos()) {
+////                noHayErrores = Boolean.FALSE;
+////            }
+////
+////            noHayErrores = this.validarMaximoMinimo(noHayErrores);
+//
+//            
+//            
+//            
+//            
+//            
+//            
+//            
+//            // 1. RECALCULAR PRIMERO LOS ERRORES DE MÁXIMOS Y MÍNIMOS CONFIGURADOS
 //            Boolean noHayErrores = Boolean.TRUE;
-//            if (this.notificarFilasPendientesObservacion()) {
-//                noHayErrores = Boolean.FALSE;
+//            noHayErrores = this.validarMaximoMinimo(noHayErrores);
+//
+//            // 2. CONSULTAR DATOS ORIGINALES DE LA BBDD PARA REVISAR CAMBIOS REALES
+//            List<ExpedientePresupDTO> listaOriginalBD1 = this.expedientePresupService.bucarPresupByIdExpAndNmPresup(this.expedienteBean.getIdExpediente(), 1);
+//            List<ExpedientePresupDTO> listaOriginalBD2 = this.expedientePresupService.bucarPresupByIdExpAndNmPresup(this.expedienteBean.getIdExpediente(), 2);
+//
+//            List<String> conceptosInfractores = new java.util.ArrayList<>();
+//
+//            // Procesamos la Tabla de Presupuesto 1 contra la Base de Datos
+//            if (this.lstPresupuestoFinanciable1 != null && listaOriginalBD1 != null) {
+//                for (ExpedientePresupDTO filaVista : this.lstPresupuestoFinanciable1) {
+//                    if (filaVista.getTipoFinanciacionDTO() == null || "TOTAL".equals(filaVista.getTipoFinanciacionDTO().getDsValor()) || filaVista.getIdExpedientePresup() == null) {
+//                        continue;
+//                    }
+//
+//                    // CORRECCIÓN DE CRUCE: Filtramos de forma estricta por el ID de base de datos único de la fila (idExpedientePresup)
+//                    ExpedientePresupDTO filaBD = listaOriginalBD1.stream()
+//                            .filter(x -> x != null && x.getIdExpedientePresup() != null && x.getIdExpedientePresup().equals(filaVista.getIdExpedientePresup()))
+//                            .findFirst().orElse(null);
+//
+//                    if (filaBD != null && comprobarSiFilaHaCambiado(filaVista, filaBD)) {
+//                        if (StringUtils.isBlank(filaVista.getTlObservacion())) {
+//                            noHayErrores = Boolean.FALSE; // Marcamos el bloqueo de flujo
+//                            String nombrePartida = filaVista.getTipoFinanciacionDTO().getDsValor();
+//                            String identificador = Boolean.TRUE.equals(this.esConvocatoriaConceptoPresup) && StringUtils.isNotBlank(filaVista.getTlConcepto())
+//                                    ? nombrePartida + " - " + filaVista.getTlConcepto() : nombrePartida;
+//                            if (!conceptosInfractores.contains(identificador)) {
+//                                conceptosInfractores.add(identificador);
+//                            }
+//                        }
+//                    }
+//                }
 //            }
 //
-//            // VMM 06/10/26 MD-3113: no se guardan conceptos con la descripcion vacia ni repetidos
+//            // Procesamos la Tabla de Presupuesto 2 contra la Base de Datos
+//            if (this.lstPresupuestoFinanciable2 != null && listaOriginalBD2 != null) {
+//                for (ExpedientePresupDTO filaVista : this.lstPresupuestoFinanciable2) {
+//                    if (filaVista.getTipoFinanciacionDTO() == null || "TOTAL".equals(filaVista.getTipoFinanciacionDTO().getDsValor()) || filaVista.getIdExpedientePresup() == null) {
+//                        continue;
+//                    }
+//
+//                    // CORRECCIÓN DE CRUCE: Filtramos de forma estricta por el ID de base de datos único de la fila (idExpedientePresup)
+//                    ExpedientePresupDTO filaBD = listaOriginalBD2.stream()
+//                            .filter(x -> x != null && x.getIdExpedientePresup() != null && x.getIdExpedientePresup().equals(filaVista.getIdExpedientePresup()))
+//                            .findFirst().orElse(null);
+//
+//                    if (filaBD != null && comprobarSiFilaHaCambiado(filaVista, filaBD)) {
+//                        if (StringUtils.isBlank(filaVista.getTlObservacion())) {
+//                            noHayErrores = Boolean.FALSE; // Marcamos el bloqueo de flujo
+//                            String nombrePartida = filaVista.getTipoFinanciacionDTO().getDsValor();
+//                            String identificador = Boolean.TRUE.equals(this.esConvocatoriaConceptoPresup) && StringUtils.isNotBlank(filaVista.getTlConcepto())
+//                                    ? nombrePartida + " - " + filaVista.getTlConcepto() : nombrePartida;
+//                            if (!conceptosInfractores.contains(identificador)) {
+//                                conceptosInfractores.add(identificador);
+//                            }
+//                        }
+//                    }
+//                }
+//            }
+//
+//            // 3. EMISIÓN DE LOS MENSAJES DE ERROR SI PROCEDE TRAS COMPLETAR LAS COMPARACIONES
+//            if (!conceptosInfractores.isEmpty()) {
+//                AtlasMessageUtils.addErrorMessageFromBundleParams(
+//                        ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_OBSERVACION_PRESUP_PENDIENTES,
+//                        new Object[]{conceptosInfractores.size(), String.join(", ", conceptosInfractores)});
+//            }
+//
+//            // Validar que no haya conceptos duplicados o vacíos (Mantiene tu regla de la Comunidad de Madrid)
 //            if (this.notificarConceptosInvalidos()) {
 //                noHayErrores = Boolean.FALSE;
 //            }
+//            
+//            // 4. FLUJO ORIGINAL DE PERSISTENCIA (Encapsulado bajo la condición nativa noHayErrores)
+//            
+//            
+//            
+//            
+//            
+//            
+//            
+//            if (Boolean.TRUE.equals(noHayErrores)) { // SIN ERRORES
 //
-//            noHayErrores = this.validarMaximoMinimo(noHayErrores);
-
-            
-            
-            
-            
-            
-            
-            
-            // 1. RECALCULAR PRIMERO LOS ERRORES DE MÁXIMOS Y MÍNIMOS CONFIGURADOS
-            Boolean noHayErrores = Boolean.TRUE;
-            noHayErrores = this.validarMaximoMinimo(noHayErrores);
-
-            // 2. CONSULTAR DATOS ORIGINALES DE LA BBDD PARA REVISAR CAMBIOS REALES
-            List<ExpedientePresupDTO> listaOriginalBD1 = this.expedientePresupService.bucarPresupByIdExpAndNmPresup(this.expedienteBean.getIdExpediente(), 1);
-            List<ExpedientePresupDTO> listaOriginalBD2 = this.expedientePresupService.bucarPresupByIdExpAndNmPresup(this.expedienteBean.getIdExpediente(), 2);
-
-            List<String> conceptosInfractores = new java.util.ArrayList<>();
-
-            // Procesamos la Tabla de Presupuesto 1 contra la Base de Datos
-            if (this.lstPresupuestoFinanciable1 != null && listaOriginalBD1 != null) {
-                for (ExpedientePresupDTO filaVista : this.lstPresupuestoFinanciable1) {
-                    if (filaVista.getTipoFinanciacionDTO() == null || "TOTAL".equals(filaVista.getTipoFinanciacionDTO().getDsValor()) || filaVista.getIdExpedientePresup() == null) {
-                        continue;
-                    }
-
-                    // CORRECCIÓN DE CRUCE: Filtramos de forma estricta por el ID de base de datos único de la fila (idExpedientePresup)
-                    ExpedientePresupDTO filaBD = listaOriginalBD1.stream()
-                            .filter(x -> x != null && x.getIdExpedientePresup() != null && x.getIdExpedientePresup().equals(filaVista.getIdExpedientePresup()))
-                            .findFirst().orElse(null);
-
-                    if (filaBD != null && comprobarSiFilaHaCambiado(filaVista, filaBD)) {
-                        if (StringUtils.isBlank(filaVista.getTlObservacion())) {
-                            noHayErrores = Boolean.FALSE; // Marcamos el bloqueo de flujo
-                            String nombrePartida = filaVista.getTipoFinanciacionDTO().getDsValor();
-                            String identificador = Boolean.TRUE.equals(this.esConvocatoriaConceptoPresup) && StringUtils.isNotBlank(filaVista.getTlConcepto())
-                                    ? nombrePartida + " - " + filaVista.getTlConcepto() : nombrePartida;
-                            if (!conceptosInfractores.contains(identificador)) {
-                                conceptosInfractores.add(identificador);
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Procesamos la Tabla de Presupuesto 2 contra la Base de Datos
-            if (this.lstPresupuestoFinanciable2 != null && listaOriginalBD2 != null) {
-                for (ExpedientePresupDTO filaVista : this.lstPresupuestoFinanciable2) {
-                    if (filaVista.getTipoFinanciacionDTO() == null || "TOTAL".equals(filaVista.getTipoFinanciacionDTO().getDsValor()) || filaVista.getIdExpedientePresup() == null) {
-                        continue;
-                    }
-
-                    // CORRECCIÓN DE CRUCE: Filtramos de forma estricta por el ID de base de datos único de la fila (idExpedientePresup)
-                    ExpedientePresupDTO filaBD = listaOriginalBD2.stream()
-                            .filter(x -> x != null && x.getIdExpedientePresup() != null && x.getIdExpedientePresup().equals(filaVista.getIdExpedientePresup()))
-                            .findFirst().orElse(null);
-
-                    if (filaBD != null && comprobarSiFilaHaCambiado(filaVista, filaBD)) {
-                        if (StringUtils.isBlank(filaVista.getTlObservacion())) {
-                            noHayErrores = Boolean.FALSE; // Marcamos el bloqueo de flujo
-                            String nombrePartida = filaVista.getTipoFinanciacionDTO().getDsValor();
-                            String identificador = Boolean.TRUE.equals(this.esConvocatoriaConceptoPresup) && StringUtils.isNotBlank(filaVista.getTlConcepto())
-                                    ? nombrePartida + " - " + filaVista.getTlConcepto() : nombrePartida;
-                            if (!conceptosInfractores.contains(identificador)) {
-                                conceptosInfractores.add(identificador);
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3. EMISIÓN DE LOS MENSAJES DE ERROR SI PROCEDE TRAS COMPLETAR LAS COMPARACIONES
-            if (!conceptosInfractores.isEmpty()) {
-                AtlasMessageUtils.addErrorMessageFromBundleParams(
-                        ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_OBSERVACION_PRESUP_PENDIENTES,
-                        new Object[]{conceptosInfractores.size(), String.join(", ", conceptosInfractores)});
-            }
-
-            // Validar que no haya conceptos duplicados o vacíos (Mantiene tu regla de la Comunidad de Madrid)
-            if (this.notificarConceptosInvalidos()) {
-                noHayErrores = Boolean.FALSE;
-            }
-            
-            // 4. FLUJO ORIGINAL DE PERSISTENCIA (Encapsulado bajo la condición nativa noHayErrores)
-            
-            
-            
-            
-            
-            
-            
-            if (Boolean.TRUE.equals(noHayErrores)) { // SIN ERRORES
-
-//                if (Boolean.TRUE.equals(
-//                        this.expedientePresupService.existeModificacionesParaGuardar(this.lstBloque,
-//                                this.lstPresupuestoFinanciable1, this.lstPresupuestoFinanciable2,
-//                                this.montoAyudaConcedida))) {
-
-                    for (int i = 0; i < this.lstBloque.size(); i++) {
-
-                        List<ExpedientePresupDTO> presupuestosSinTotal = new ArrayList<>();
-                        if (i == 0) {
-                            presupuestosSinTotal = this.lstPresupuestoFinanciable1.stream()
-                                    .filter(presupuesto -> Objects
-                                            .nonNull(presupuesto.getIdExpedientePresup()))
-                                    .collect(Collectors.toList());
-
-                        } else {
-                            presupuestosSinTotal = this.lstPresupuestoFinanciable2.stream()
-                                    .filter(presupuesto -> Objects
-                                            .nonNull(presupuesto.getIdExpedientePresup()))
-                                    .collect(Collectors.toList());
-                        }
-                        
-                        //MD-2947: comprobamos que no haya quedado ningun importe nulo
-                        boolean hayImporteNulo = presupuestosSinTotal.stream()
-                                .filter(Objects::nonNull)
-                                .map(ExpedientePresupDTO::getLstExpedientePresupMontoDTO)
-                                .filter(Objects::nonNull)
-                                .flatMap(List::stream)
-                                .filter(Objects::nonNull)
-                                .anyMatch(montoDTO -> Objects.isNull(montoDTO.getNmImporte()));
-
-                        if (hayImporteNulo) {
-                            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_ERROR_IMPORTE_NULO);
-                            return;
-                        }
-                        
-                        // VMM 11/11/26 MD-3231: cada tabla graba su propia ayuda concedida (antes la tabla 2 grababa la de la tabla 1)
-                        this.expedientePresupService.guardar(presupuestosSinTotal,
-                                i == 0 ? this.montoAyudaConcedida : this.montoAyudaConcedida2,
-                                this.montoAyudaSolicitada,
-                                this.expedienteBean.getExpedienteDTO());
-
-                        // this.pendienteGuardarObservacion = Boolean.FALSE;
-                        this.obtenerPresupuestoFinanciable(i + 1);
-                    }
-
-                    AtlasMessageUtils.addInfoMessageFromBundle(
-                            ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_PRESUPUESTO_GRABAR_OK);
-//                } else {
-//                    AtlasMessageUtils.addErrorMessageFromBundle(
-//                            ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_CONCEPTO_NO_MODIFICACIONES);
-//                }
-            } else {
-                // Si la validación no pasó, actualizamos el componente visual de error para el gestor
-                PrimeFaces.current().ajax().update(this.mensajeAdvertenciaPresup);
-            }
-
-        } catch (ServiceException e) {
-            AtlasMessageUtils.addErrorMessageFromBundle(
-                    ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_PRESUPUESTO_GRABAR_KO);
-
-        }
-    }
+////                if (Boolean.TRUE.equals(
+////                        this.expedientePresupService.existeModificacionesParaGuardar(this.lstBloque,
+////                                this.lstPresupuestoFinanciable1, this.lstPresupuestoFinanciable2,
+////                                this.montoAyudaConcedida))) {
+//
+//                    for (int i = 0; i < this.lstBloque.size(); i++) {
+//
+//                        List<ExpedientePresupDTO> presupuestosSinTotal = new ArrayList<>();
+//                        if (i == 0) {
+//                            presupuestosSinTotal = this.lstPresupuestoFinanciable1.stream()
+//                                    .filter(presupuesto -> Objects
+//                                            .nonNull(presupuesto.getIdExpedientePresup()))
+//                                    .collect(Collectors.toList());
+//
+//                        } else {
+//                            presupuestosSinTotal = this.lstPresupuestoFinanciable2.stream()
+//                                    .filter(presupuesto -> Objects
+//                                            .nonNull(presupuesto.getIdExpedientePresup()))
+//                                    .collect(Collectors.toList());
+//                        }
+//                        
+//                        //MD-2947: comprobamos que no haya quedado ningun importe nulo
+//                        boolean hayImporteNulo = presupuestosSinTotal.stream()
+//                                .filter(Objects::nonNull)
+//                                .map(ExpedientePresupDTO::getLstExpedientePresupMontoDTO)
+//                                .filter(Objects::nonNull)
+//                                .flatMap(List::stream)
+//                                .filter(Objects::nonNull)
+//                                .anyMatch(montoDTO -> Objects.isNull(montoDTO.getNmImporte()));
+//
+//                        if (hayImporteNulo) {
+//                            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_ERROR_IMPORTE_NULO);
+//                            return;
+//                        }
+//                        
+//                        // VMM 11/11/26 MD-3231: cada tabla graba su propia ayuda concedida (antes la tabla 2 grababa la de la tabla 1)
+//                        this.expedientePresupService.guardar(presupuestosSinTotal,
+//                                i == 0 ? this.montoAyudaConcedida : this.montoAyudaConcedida2,
+//                                this.montoAyudaSolicitada,
+//                                this.expedienteBean.getExpedienteDTO());
+//
+//                        // this.pendienteGuardarObservacion = Boolean.FALSE;
+//                        this.obtenerPresupuestoFinanciable(i + 1);
+//                    }
+//
+//                    AtlasMessageUtils.addInfoMessageFromBundle(
+//                            ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_PRESUPUESTO_GRABAR_OK);
+////                } else {
+////                    AtlasMessageUtils.addErrorMessageFromBundle(
+////                            ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_CONCEPTO_NO_MODIFICACIONES);
+////                }
+//            } else {
+//                // Si la validación no pasó, actualizamos el componente visual de error para el gestor
+//                PrimeFaces.current().ajax().update(this.mensajeAdvertenciaPresup);
+//            }
+//
+//        } catch (ServiceException e) {
+//            AtlasMessageUtils.addErrorMessageFromBundle(
+//                    ConstantesWeb.Mensajes.SOLICITUD_FINANCIACION_PRESUPUESTO_GRABAR_KO);
+//
+//        }
+//    }
     
     
     
@@ -5029,5 +5245,83 @@ public class FinanciacionBean {
         }
         return false;
     }
+    
+    /**
+     * Recalcula en el Bean los totales de filas, columnas y montoAyudaConcedida
+     * a partir de los importes recibidos en el POST antes de ejecutar las validaciones.
+     */
+    private void recalcularTotalesEnMemoriaAntesDeGuardar() throws ServiceException {
+        List<List<ExpedientePresupDTO>> listas = Arrays.asList(
+                this.lstPresupuestoFinanciable1, this.lstPresupuestoFinanciable2);
+
+        for (int idxTabla = 0; idxTabla < listas.size(); idxTabla++) {
+            List<ExpedientePresupDTO> lista = listas.get(idxTabla);
+            if (lista == null || lista.isEmpty()) {
+                continue;
+            }
+
+            double sumaTotalTabla = 0.0;
+            int numColumnas = this.listaNcolPresupuesto != null ? this.listaNcolPresupuesto.size() : 0;
+            double[] sumaPorColumna = new double[numColumnas];
+
+            for (ExpedientePresupDTO fila : lista) {
+                // Saltamos la fila TOTAL
+                if (fila.getTipoFinanciacionDTO() == null
+                        || "TOTAL".equals(fila.getTipoFinanciacionDTO().getDsValor())
+                        || fila.getIdExpedientePresup() == null) {
+                    continue;
+                }
+
+                List<ExpedientePresupMontoDTO> montos = fila.getLstExpedientePresupMontoDTO();
+                if (montos == null || montos.isEmpty()) {
+                    continue;
+                }
+
+                double sumaFila = 0.0;
+                for (int c = 0; c < montos.size(); c++) {
+                    ExpedientePresupMontoDTO m = montos.get(c);
+                    if (Boolean.TRUE.equals(m.getEsMontoTotal())) {
+                        // Actualizamos el total horizontal de la fila
+                        m.setNmImporte(sumaFila);
+                        if (c < sumaPorColumna.length) {
+                            sumaPorColumna[c] += sumaFila;
+                        }
+                    } else {
+                        // Si es convocatoria con conceptos, la col 0 es el texto del concepto
+                        if (Boolean.TRUE.equals(this.esConvocatoriaConceptoPresup) && Integer.valueOf(0).equals(m.getNmAnualidad())) {
+                            continue;
+                        }
+                        double val = m.getNmImporte() != null ? m.getNmImporte() : 0.0;
+                        sumaFila += val;
+                        if (c < sumaPorColumna.length) {
+                            sumaPorColumna[c] += val;
+                        }
+                    }
+                }
+                sumaTotalTabla += sumaFila;
+            }
+
+            // Actualizamos la fila TOTAL de la tabla (último elemento de la lista)
+            ExpedientePresupDTO filaTotal = lista.get(lista.size() - 1);
+            if (filaTotal != null && filaTotal.getLstExpedientePresupMontoDTO() != null) {
+                List<ExpedientePresupMontoDTO> montosTotal = filaTotal.getLstExpedientePresupMontoDTO();
+                for (int c = 0; c < montosTotal.size() && c < sumaPorColumna.length; c++) {
+                    montosTotal.get(c).setNmImporte(sumaPorColumna[c]);
+                }
+            }
+
+            // Recalculamos la ayuda concedida con la intensidad del gestor
+            double totalConIntensidad = this.porcentajeIntensidadGestor != null
+                    ? sumaTotalTabla * (this.porcentajeIntensidadGestor / 100.0)
+                    : sumaTotalTabla;
+
+            if (idxTabla == 0) {
+                this.recalcularMinAyudaConcedida(totalConIntensidad);
+            } else {
+                this.setMontoAyudaConcedida2(totalConIntensidad);
+            }
+        }
+    }
+
 
 }

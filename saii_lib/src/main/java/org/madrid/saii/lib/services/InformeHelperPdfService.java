@@ -513,7 +513,8 @@ public interface InformeHelperPdfService {
           List<ExpedienteDTO> listaParticipantes, String titulo) throws DocumentException, ServiceException;
 
    public void agregarBloqueMultiregistro(PdfWriter writer, Document document, BloqueDTO bloque,
-           List<BloqueDTO> listaSubbloqueDTO, Date fechaFinPresentacion) throws DocumentException;
+           List<BloqueDTO> listaSubbloqueDTO, Date fechaFinPresentacion, ConvocatoriaDTO convocatoriaDTO)
+           throws DocumentException, ServiceException;
    
    public PdfPCell celdaEtiquetaCabecera(String texto, boolean border);
    

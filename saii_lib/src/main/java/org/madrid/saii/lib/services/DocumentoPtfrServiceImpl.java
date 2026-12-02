@@ -1515,7 +1515,8 @@ private DocumentoPtfrDTO registrarEnvioPortafirmas(ExpedienteDTO expedienteDTO,
         } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.DENEGACION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_DESISTIMIENTO_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
-                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())) {
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())) {
             
             Expediente expediente = this.expedienteDAO.find(envioPtfr.getIdExpediente());
             
@@ -1625,32 +1626,35 @@ private DocumentoPtfrDTO registrarEnvioPortafirmas(ExpedienteDTO expedienteDTO,
 //                    new CatalogosValoresDTO(utilConstantes.getGlobalCatalogosValores()
 //                            .get(Constantes.EstadoExpediente.EXCLUIDO_PROVISIONAL)));
 //            this.expedienteService.guardar(expedienteAlegaciones);
-        } else if (utilConstantes.getGlobalCatalogosValores()
-                .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL)
-                .equals(envioPtfr.getTramite().getIdValor())
-                || utilConstantes.getGlobalCatalogosValores()
-                        .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO)
-                        .equals(envioPtfr.getTramite().getIdValor())) {
-
-            Expediente expediente = this.expedienteDAO.find(envioPtfr.getIdExpediente());
-            Solicitud solicitud = this.solicitudDAO
-                    .find(expediente.getSolicitud().getIdSolicitud());
-            Convocatoria convo = this.convocatoriaDAO
-                    .find(solicitud.getConvocatoria().getIdConvocatoria());
-
-            if (utilConstantes.getGlobalCatalogosValores()
-                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL)
-                    .equals(envioPtfr.getTramite().getIdValor())) {
-                // TODO VMM 11/06/25 esto se ha quedado obsoleto pero se usará,
-                // ahora mismo ese valor no existe
-                convo.setIdEstadoResolucion(1);
-            } else if (utilConstantes.getGlobalCatalogosValores()
-                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO)
-                    .equals(envioPtfr.getTramite().getIdValor())) {
-                // TODO VMM 11/06/25 esto se ha quedado obsoleto pero se usará,
-                // ahora mismo ese valor no existe
-                convo.setIdEstadoResolucion(3);
-            }
+            
+            // COmentado 19/11/2026
+            
+//        } else if (utilConstantes.getGlobalCatalogosValores()
+//                .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL)
+//                .equals(envioPtfr.getTramite().getIdValor())
+//                || utilConstantes.getGlobalCatalogosValores()
+//                        .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO)
+//                        .equals(envioPtfr.getTramite().getIdValor())) {
+//
+//            Expediente expediente = this.expedienteDAO.find(envioPtfr.getIdExpediente());
+//            Solicitud solicitud = this.solicitudDAO
+//                    .find(expediente.getSolicitud().getIdSolicitud());
+//            Convocatoria convo = this.convocatoriaDAO
+//                    .find(solicitud.getConvocatoria().getIdConvocatoria());
+//
+//            if (utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL)
+//                    .equals(envioPtfr.getTramite().getIdValor())) {
+//                // TODO VMM 11/06/25 esto se ha quedado obsoleto pero se usará,
+//                // ahora mismo ese valor no existe
+//                convo.setIdEstadoResolucion(1);
+//            } else if (utilConstantes.getGlobalCatalogosValores()
+//                    .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO)
+//                    .equals(envioPtfr.getTramite().getIdValor())) {
+//                // TODO VMM 11/06/25 esto se ha quedado obsoleto pero se usará,
+//                // ahora mismo ese valor no existe
+//                convo.setIdEstadoResolucion(3);
+//            }
 
         }
 
@@ -1696,7 +1700,8 @@ private DocumentoPtfrDTO registrarEnvioPortafirmas(ExpedienteDTO expedienteDTO,
                 ( utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.DENEGACION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_DESISTIMIENTO_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
-                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor()))) {
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor()))
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())) {
 
             
             //Comentamos MD-3135 44 BATCH
@@ -1798,7 +1803,8 @@ private DocumentoPtfrDTO registrarEnvioPortafirmas(ExpedienteDTO expedienteDTO,
             if("C".equals(convDTO.getTipoResolModalidadDTO().getCdTipoResolucion()) && ( utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.DENEGACION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
                     || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
                     || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_DESISTIMIENTO_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())
-                    || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor()))){
+                    || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor()))
+                    || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL).equals(envioPtfr.getTramite().getIdValor())){
                 
                 if( conv.getNmDiasHabilesAudiencia() != null) {
                     diasSubsanacion = conv.getNmDiasHabilesAudiencia();
@@ -2356,18 +2362,20 @@ private DocumentoPtfrDTO registrarEnvioPortafirmas(ExpedienteDTO expedienteDTO,
                 if (Boolean.TRUE.equals(convocatoriaComDTO.getBlNote())
                         && tipoActorComunicacion.equals(tipoActorExpediente)
                         && tipoPersonaComunicacion.equals(tipoPersonaExpediente)) {
+                    
                     String cdNumIden = "";
-                    if (expedienteDTO.getRepresentanteLegal() != null && (expediente
-                            .getMedioComunicacionDTO() != null
-                            && expediente.getMedioComunicacionDTO().getIdValor() != null
-                            && expediente.getMedioComunicacionDTO().getNmConstante().equals(
-                                    Constantes.MedioNotificacion.MEDIO_NOTIFICACION_REPRESENTANTE))) {
+                    if (expedienteDTO.getRepresentanteLegal() != null
+                            && expedienteDTO.getMedioComunicacionDTO() != null
+                            && expedienteDTO.getMedioComunicacionDTO().getIdValor() != null
+                            && expedienteDTO.getMedioComunicacionDTO().getNmConstante().equals(
+                                    Constantes.MedioNotificacion.MEDIO_NOTIFICACION_REPRESENTANTE)) {
                         cdNumIden = expedienteDTO.getRepresentanteLegal().getCdNumIden();
                     } else {
-                        cdNumIden =  expedienteDTO.getInteresadoDTO().getCdNumIden();
+                        cdNumIden = expedienteDTO.getInteresadoDTO().getCdNumIden();
                     }
+
                     String cdAbonado = this.noteAdmeService.recuperarCdAbonado(cdNumIden);
-                    if (cdAbonado == null && StringUtils.isBlank(cdAbonado)) {
+                    if (StringUtils.isBlank(cdAbonado)) {
                         abonados.add(cdNumIden);
                     }
                     
@@ -3241,6 +3249,143 @@ private DocumentoPtfrDTO registrarEnvioPortafirmas(ExpedienteDTO expedienteDTO,
 
    }
 
+    /**
+     * VMM 30/11/26 MD-3287: falta de respuesta a la aceptacion/alegacion provisional (resolucion conjunta).
+     * Proceso nuevo, el de resolucion individual (procesarConsultarRespuestaAyuda) no se toca.
+     *
+     * Envios del tramite Resolucion Convocatoria Provisional (420) con el plazo de subsanacion vencido
+     * (FC_FIN_PLAZO_SUBSANACION anterior a hoy), de expedientes en Aprobado provisional (219) o Denegado
+     * provisional (218) de convocatorias con aceptacion tras la resolucion provisional (IT_ACEPTA_PROV = S).
+     * Segun el campo Aceptacion/desistimiento de la convocatoria:
+     *  - 601 debe desistir expresamente: IT_ACEPTA_AYUDA = A (aceptada por silencio) y el expediente pasa a
+     *    Pendiente propuesta resolucion concedido definitivo (260)
+     *  - 600 debe aceptar expresamente: IT_ACEPTA_AYUDA = R (rechazada por silencio) y el expediente pasa a
+     *    Pendiente propuesta resolucion denegado definitivo (261)
+     */
+    @Override
+    @Transactional(readOnly = false)
+    public void procesarFaltaRespuestaAceptacionProvisional() throws ServiceException {
+        List<Integer> estadosOrigen = new ArrayList<>();
+        estadosOrigen.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL));
+        estadosOrigen.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL));
+
+        this.aplicarSilencioAceptacion("provisional",
+                Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL, estadosOrigen, Boolean.TRUE, Boolean.FALSE,
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO,
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO);
+    }
+
+    /**
+     * VMM 30/11/26 MD-3287: falta de respuesta a la aceptacion en la resolucion definitiva (resolucion conjunta
+     * sin aceptacion provisional, es decir, con aceptacion definitiva).
+     *
+     * Envios del tramite Resolucion Convocatoria Definitiva (1918) con el plazo de subsanacion vencido
+     * (FC_FIN_PLAZO_SUBSANACION anterior a hoy), de expedientes en Propuesta resolucion concedido definitivo (253)
+     * o denegado definitivo (254) que no han respondido (IT_ACEPTA_AYUDA vacio), de convocatorias con
+     * IT_ACEPTA_PROV = N. Segun el campo Aceptacion/desistimiento de la convocatoria:
+     *  - 601 debe desistir expresamente: IT_ACEPTA_AYUDA = A (aceptada por silencio) y el expediente queda en
+     *    Pendiente propuesta resolucion concesion concedido definitivo (262)
+     *  - 600 debe aceptar expresamente: IT_ACEPTA_AYUDA = R (rechazada por silencio) y el expediente pasa a
+     *    Pendiente propuesta resolucion concesion denegado definitivo (263)
+     */
+    @Override
+    @Transactional(readOnly = false)
+    public void procesarFaltaRespuestaAceptacionDefinitiva() throws ServiceException {
+        List<Integer> estadosOrigen = new ArrayList<>();
+        estadosOrigen.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO));
+        estadosOrigen.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO));
+
+        this.aplicarSilencioAceptacion("definitiva",
+                Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO, estadosOrigen, Boolean.FALSE, Boolean.TRUE,
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO,
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO);
+    }
+
+    /**
+     * VMM 30/11/26 MD-3287: comun a los dos procesos de falta de respuesta a la aceptacion (resolucion conjunta).
+     * Recorre los envios a Portafirmas del tramite con el plazo de subsanacion vencido y, para los expedientes en
+     * alguno de los estados de origen de convocatorias con el IT_ACEPTA_PROV indicado, aplica el silencio segun el
+     * campo Aceptacion/desistimiento de la convocatoria (601 -> aceptada A, 600 -> rechazada R).
+     *
+     * @param fase                texto para el log (provisional / definitiva)
+     * @param nmTramite           constante del tramite del envio
+     * @param estadosOrigen       idValor de los estados del expediente que se tratan
+     * @param itAceptaProv        valor que debe tener IT_ACEPTA_PROV en la convocatoria
+     * @param soloSinAceptacion   si TRUE solo se tratan expedientes con IT_ACEPTA_AYUDA vacio
+     * @param nmEstadoAceptada    constante del estado si queda aceptada por silencio (601)
+     * @param nmEstadoRechazada   constante del estado si queda rechazada por silencio (600)
+     */
+    private void aplicarSilencioAceptacion(String fase, Integer nmTramite, List<Integer> estadosOrigen,
+            Boolean itAceptaProv, Boolean soloSinAceptacion, Integer nmEstadoAceptada, Integer nmEstadoRechazada)
+            throws ServiceException {
+
+        Date currentDate = new Date();
+        List<AtlasFilter> filtros = new ArrayList<>();
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_TRAMITE, utilConstantes.getGlobalCatalogosValores().get(nmTramite)));
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FECHA_FIN_PLAZO_SUBSANACION, currentDate, Operador.LESS_THAN));
+
+        List<DocumentoPtfr> listaEnviosPtfr = this.find(filtros, null);
+        if (listaEnviosPtfr == null || listaEnviosPtfr.isEmpty()) {
+            return;
+        }
+
+        Integer idDebeAceptar = utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.Cata.ID_ACEPTACION_DESISTIMIE_AYUDA_ACEPTAR);
+        Integer idDebeDesistir = utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.Cata.ID_ACEPTACION_DESISTIMIE_AYUDA_DESISTIR);
+
+        // un expediente puede tener varios envios (padre/hijos) del tramite: se trata una sola vez
+        List<Integer> expedientesTratados = new ArrayList<>();
+
+        for (DocumentoPtfr documentoPtfr : listaEnviosPtfr) {
+
+            Integer idExpediente = documentoPtfr.getIdExpediente();
+            if (idExpediente == null || expedientesTratados.contains(idExpediente)) {
+                continue;
+            }
+            expedientesTratados.add(idExpediente);
+
+            Expediente expediente = this.expedienteDAO.find(idExpediente);
+            if (expediente == null || expediente.getFcBajaFila() != null || expediente.getEstado() == null
+                    || !estadosOrigen.contains(expediente.getEstado().getIdValor())
+                    || (Boolean.TRUE.equals(soloSinAceptacion) && StringUtils.isNotBlank(expediente.getItAceptaAyuda()))) {
+                continue;
+            }
+
+            Solicitud solicitud = this.solicitudDAO.find(expediente.getSolicitud().getIdSolicitud());
+            ConvocatoriaDTO convocatoria = this.convocatoriaService
+                    .buscarId(solicitud.getConvocatoria().getIdConvocatoria());
+
+            // IT_ACEPTA_PROV: en el dto es true solo si vale S (null/N = false)
+            if (!itAceptaProv.equals(Boolean.TRUE.equals(convocatoria.getItAceptaProv()))
+                    || convocatoria.getIdAceptacionDesistimientoAyuda() == null
+                    || convocatoria.getIdAceptacionDesistimientoAyuda().getIdValor() == null) {
+                continue;
+            }
+            Integer idAceptacionDesistimiento = convocatoria.getIdAceptacionDesistimientoAyuda().getIdValor();
+
+            if (idDebeDesistir.equals(idAceptacionDesistimiento)) {
+                // aceptada por silencio
+                expediente.setItAceptaAyuda("A");
+                this.expedienteService.cambiarEstado(idExpediente,
+                        utilConstantes.getGlobalCatalogosValores().get(nmEstadoAceptada),
+                        Constantes.Utiles.COD_USU_BATCH_AUDITORIA);
+                log.info("MD-3287 aceptacion {} expediente {}: aceptado por silencio, pasa a estado {}",
+                        fase, idExpediente, nmEstadoAceptada);
+
+            } else if (idDebeAceptar.equals(idAceptacionDesistimiento)) {
+                // rechazada por silencio
+                expediente.setItAceptaAyuda("R");
+                this.expedienteService.cambiarEstado(idExpediente,
+                        utilConstantes.getGlobalCatalogosValores().get(nmEstadoRechazada),
+                        Constantes.Utiles.COD_USU_BATCH_AUDITORIA);
+                log.info("MD-3287 aceptacion {} expediente {}: rechazado por silencio, pasa a estado {}",
+                        fase, idExpediente, nmEstadoRechazada);
+            }
+        }
+    }
+
     @Override
     public Boolean consultarDocumentoPortafirmaPorTramites(Integer idExpediente,
             List<Integer> idTramite) throws ServiceException {
@@ -3488,6 +3633,23 @@ private DocumentoPtfrDTO registrarEnvioPortafirmas(ExpedienteDTO expedienteDTO,
         tramites.add(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO);
         try {
             return this.getDao().obtenerTramitesResolucionEnviados(idConvocatoria, tramites);
+        } catch (RuntimeException e) {
+            throw new ServiceException(e);
+        }
+    }
+
+    /**
+     * VMM 30/11/26 MD-3321: ya se ha enviado la resolucion provisional de la convocatoria
+     * (envio padre del tramite Resolucion Convocatoria Provisional 420)
+     */
+    @Override
+    public boolean existeResolucionProvisionalEnviada(Integer idConvocatoria) throws ServiceException {
+        if (idConvocatoria == null) {
+            throw new ServiceException(Constantes.Error.ERROR_ID_CONVOCATORIA_FALTANTE);
+        }
+        try {
+            return this.getDao().existeEnvioPadreTramiteConvocatoria(idConvocatoria,
+                    Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
         } catch (RuntimeException e) {
             throw new ServiceException(e);
         }

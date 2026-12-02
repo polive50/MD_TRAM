@@ -177,6 +177,7 @@ public class ConvocatoriaTipoDocServiceImpl
         lstTramitesPermitidos.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION));
         lstTramitesPermitidos.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA));
         lstTramitesPermitidos.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO));
+        lstTramitesPermitidos.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA));
         filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_TRAMITE, lstTramitesPermitidos,
                 Operador.IN));
 

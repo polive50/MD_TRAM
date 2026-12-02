@@ -543,7 +543,8 @@ public class ConvocatoriaComServiceImpl
 				// MD-2147 añadimos note exclusión provisional
 				|| utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(valorTramite)
 				// MD-2148 añadimos note al desistimiento provisional
-                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA).equals(valorTramite)) {
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA).equals(valorTramite)
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO).equals(valorTramite)) {
             return Constantes.AfirmacionNegacion.S;
 
         } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_BORRADOR_ACTA).equals(valorTramite)
@@ -629,7 +630,8 @@ public class ConvocatoriaComServiceImpl
 				// MD-2147 añadimos el correo de RESOLUCION EXCLISION PROVISIONAL
 				|| utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_PROVISIONAL).equals(valorTramite)
 				// MD-2148 añadimos correo al desistimiento provisional
-                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_DESISTIMIENTO_PROVISIONAL).equals(valorTramite)) {
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_DESISTIMIENTO_PROVISIONAL).equals(valorTramite)
+                || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO).equals(valorTramite)) {
             return Constantes.AfirmacionNegacion.S;
         }
 

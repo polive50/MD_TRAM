@@ -434,8 +434,25 @@ public class ExpedienteDocServiceImpl extends
             }
 
             Integer idExpediente = expedienteDocDTO.getExpedienteDTO().getIdExpediente();
-            expeDocu = this.buscarPorExpedienteTipoDocumento(idExpediente, idTipoDocumento,
-                    idTramite);
+
+            // VMM 16/11/26 MD-3250: si se sube sobre una fila concreta del listado (viene su ID_EXPEDIENTE_DOC) se actualiza
+            // esa fila. Antes se buscaba solo por tipo de documento + tramite y se cogia la primera: con dos filas del
+            // mismo tipo y tramite (p.ej. PYMES26L3/COM-395, dos "Relacion numerada...") al subir sobre la segunda se
+            // actualizaba la primera y la segunda se quedaba en "Plazo subsanacion vencido".
+            expeDocu = null;
+            if (expedienteDocDTO.getIdExpedienteDoc() != null) {
+                ExpedienteDoc expeDocuFila = this.expedienteDocDAO.find(expedienteDocDTO.getIdExpedienteDoc());
+                if (expeDocuFila != null && expeDocuFila.getFcBajaFila() == null
+                        && expeDocuFila.getExpediente() != null
+                        && idExpediente.equals(expeDocuFila.getExpediente().getIdExpediente())) {
+                    expeDocu = expeDocuFila;
+                }
+            }
+
+            if (expeDocu == null) {
+                expeDocu = this.buscarPorExpedienteTipoDocumento(idExpediente, idTipoDocumento,
+                        idTramite);
+            }
 
             // VMM 20/10/26 MD-3163: si la busqueda por tipo+tramite no encuentra el doc (p.ej. tipo "Otros"
             // sin tipo informado) y el DTO viene de la fila del listado (constructor de proyeccion, que no
@@ -2273,7 +2290,6 @@ public class ExpedienteDocServiceImpl extends
                 || !estadoAceptado.equals(expediente.getEstado().getIdValor())) {
             throw new ServiceException(Constantes.Error.ERROR_VALORES_ENT);
         }
-    }
-   
+    }   
 
 }

@@ -591,6 +591,12 @@ public class ConvocatoriaDTO extends AuditoriaDTO implements Serializable {
     private Boolean itResProvExclusion;
     
     private Boolean itResProvDesistimiento;
+
+    /** VMM 27/11/26 MD-3309: aceptacion tras la resolucion provisional (solo resolucion conjunta) */
+    private Boolean itAceptaProv;
+
+    /** VMM 27/11/26 MD-3309: notificacion propuesta resolucion definitiva al solicitante (por defecto S) */
+    private Boolean itNotifResDef;
     
    
 }

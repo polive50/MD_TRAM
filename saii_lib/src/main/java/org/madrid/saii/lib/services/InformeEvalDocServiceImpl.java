@@ -109,16 +109,23 @@ public class InformeEvalDocServiceImpl
 
     @Override
     public List<InformeEvalDocDTO> obtenerIdExpedienteItCoorEvalItFirmado(Integer idExpediente) throws ServiceException {
-        // MD: si el expediente está desistido (expreso o tras concesión definitiva
-        // aceptada) no se devuelven informes de evaluación
+        // Solo se devuelven informes de evaluación cuando el expediente está en uno de los
+        // estados de beneficiario en los que el ciudadano puede consultar informes de evaluación
         Expediente expedienteActual = this.expedienteDAO.find(idExpediente);
-        if (expedienteActual != null && expedienteActual.getEstado() != null
-                && (Constantes.EstadoExpediente.DESISTIDO.equals(expedienteActual.getEstado().getNmConstante())
-                        || Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_DESISTIDO
-                                .equals(expedienteActual.getEstado().getNmConstante()))) {
-            return new ArrayList<>();
+        if (expedienteActual != null && expedienteActual.getEstadoBenef() != null
+                && (Constantes.EstadoExpedienteBeneficiario.DENEGADO_PROVISIONAL
+                        .equals(expedienteActual.getEstadoBenef().getNmConstante())
+                        || Constantes.EstadoExpedienteBeneficiario.APROBADO_PROVISIONAL
+                                .equals(expedienteActual.getEstadoBenef().getNmConstante())
+                        || Constantes.EstadoExpedienteBeneficiario.DENEGADO_DEFINITIVO
+                                .equals(expedienteActual.getEstadoBenef().getNmConstante())
+                        || Constantes.EstadoExpedienteBeneficiario.CONCEDIDO_DEFINITIVO
+                                .equals(expedienteActual.getEstadoBenef().getNmConstante())
+                        || Constantes.EstadoExpedienteBeneficiario.CONCEDIDO_DEFINITIVO_ACEPTADO
+                                .equals(expedienteActual.getEstadoBenef().getNmConstante()))) {
+            return this.getDao().obtenerIdExpedienteItCoorEvalItFirmado(idExpediente);
         }
-        return this.getDao().obtenerIdExpedienteItCoorEvalItFirmado(idExpediente);
+        return new ArrayList<>();
     }
 
     @Override

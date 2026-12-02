@@ -60,6 +60,18 @@ public interface PdfService {
     DocumentoDTO descargarExpediente(ExpedienteDTO expedienteDTO) throws ServiceException;
 
     /**
+     * Igual que {@link #descargarExpediente(ExpedienteDTO)}, pero permitiendo indicar si la
+     * fecha impresa en el PDF debe ser la fecha de firma en EREG del expediente (conFechaFirma
+     * a true) en lugar de la fecha actual.
+     *
+     * @param expedienteDTO the expediente DTO
+     * @param conFechaFirma si true, usa la fecha de firma en EREG del expediente en lugar de la fecha actual
+     * @return DocumentoDTO
+     * @throws ServiceException
+     */
+    DocumentoDTO descargarExpediente(ExpedienteDTO expedienteDTO, boolean conFechaFirma) throws ServiceException;
+
+    /**
      * Genera los pdf de los listados de documentos adjuntos
      *
      * @param expedienteDTO the expediente DTO
@@ -163,6 +175,18 @@ public interface PdfService {
      * @return the byte[]
      */
     Document crearFormularioEvaluacionDatosIdExpEval(ByteArrayOutputStream baos,Document documento,ExpedienteEvalDTO expedienteEvalDTO,Boolean docFirmado)
+            throws ServiceException;
+
+    /**
+     * Crea un formulario de evaluación con datos, permitiendo ocultar los nombres del
+     * evaluador y del coordinador (uso: regeneración del informe sin firma cuando
+     * itFirmado es null, donde el PDF debe quedar anonimizado).
+     *
+     * @param expedienteEvalDTO
+     * @param ocultarDatosFirmantes true para no mostrar los nombres de evaluador/coordinador
+     * @return the byte[]
+     */
+    Document crearFormularioEvaluacionDatosIdExpEval(ByteArrayOutputStream baos,Document documento,ExpedienteEvalDTO expedienteEvalDTO,Boolean docFirmado,Boolean ocultarDatosFirmantes)
             throws ServiceException;
 
     /**
@@ -466,7 +490,7 @@ public interface PdfService {
 
     DocumentoDTO descargarInforme(Integer cdFica) throws ServiceException;
 
-    DocumentoDTO descargarZipBorradorSolicitud(Integer idSolicitud) throws ServiceException;
+    DocumentoDTO descargarZipBorradorSolicitud(Integer idSolicitud, boolean conFechaFirma) throws ServiceException;
 
     DocumentoDTO descargarReciboFirmadoSolicitud(Integer idSolicitud) throws ServiceException;
 

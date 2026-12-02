@@ -39,4 +39,10 @@ public interface DocumentoPtfrDAO extends BaseDAO<DocumentoPtfr, Integer> {
      */
     List<Integer> obtenerTramitesResolucionEnviados(Integer idConvocatoria,
             List<Integer> tramites);
+
+    /**
+     * VMM 30/11/26 MD-3321: indica si la convocatoria tiene algun envio activo (sin baja) del tramite
+     * indicado que sea peticion padre (ID_DOC_PTFR_PADRE = 0).
+     */
+    boolean existeEnvioPadreTramiteConvocatoria(Integer idConvocatoria, Integer nmTramite);
 }

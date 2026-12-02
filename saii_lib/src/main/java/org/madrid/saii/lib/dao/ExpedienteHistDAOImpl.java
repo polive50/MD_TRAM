@@ -49,6 +49,9 @@ public class ExpedienteHistDAOImpl extends BaseDAOImpl<ExpedienteHist, Integer>
         expedienteHist.setEstadoRevFinan(expediente.getEstadoRevFinan());
         expedienteHist.setEstadoRevContrato(expediente.getEstadoRevContrato());
         expedienteHist.setEstadoProvisional(expediente.getEstadoProvisional());
+        // VMM 17/11/26 MD-3226: resultado y motivo de la Comision de seleccion
+        expedienteHist.setEstadoComite(expediente.getEstadoComite());
+        expedienteHist.setTlMotivoComite(expediente.getTlMotivoComite());
         expedienteHist.setItAlegaciones(expediente.getItAlegaciones());
         expedienteHist.setCdFicaValoracionAleg(expediente.getCdFicaValoracionAleg());
         expedienteHist.setCdEregSubsanaReq(expediente.getCdEregSubsanaReq());

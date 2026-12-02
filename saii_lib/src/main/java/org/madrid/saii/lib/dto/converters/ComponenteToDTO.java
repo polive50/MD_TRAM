@@ -243,7 +243,7 @@ public enum ComponenteToDTO implements Function<Componente, ComponenteDTO> {
     private ComponenteDTO calcularEspacioPDF(ComponenteDTO dto) throws ServiceException {
 
         // Si el componente es de tipo documento no calculamos el espacio
-        if (dto.getTipoDocumentoDTO().getIdValor() == null) {
+        if (dto.getTipoDocumentoDTO() == null || dto.getTipoDocumentoDTO().getIdValor() == null) {
             
             CatalogosValoresService catalogosValoresService = ApplicationContextProvider.getBean(CatalogosValoresService.class);
             UtilConstantes utilConstantes = ApplicationContextProvider.getBean(UtilConstantes.class);

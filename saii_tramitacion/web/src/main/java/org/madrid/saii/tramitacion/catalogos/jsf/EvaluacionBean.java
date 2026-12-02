@@ -1079,10 +1079,8 @@ public class EvaluacionBean {
         }
     }
     
-
-  
-
-//    public void descargarZipDocumentosFicaInforme(ExpedienteEvalDTO expediente) {
+   
+//    public void descargarZipDocumentosFicaInforme(ExpedienteEvalDTO expediente, Integer tipoInforme) {
 //        if (expediente == null || expediente.getCdFica() == null) {
 //            log.error(ConstantesWeb.Mensajes.ERROR_CODIGO_FICA_DOCUMENTO);
 //            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_CODIGO_FICA_DOCUMENTO);
@@ -1090,54 +1088,78 @@ public class EvaluacionBean {
 //        }
 //
 //        try {
-//            List<InformeEvalDocDTO> listaInformeEval = this.informeEvalDocDAO.obtenerListaPorExpedienteEvalSinEstado(expediente.getIdExpedienteEval());
-//            
+//            List<InformeEvalDocDTO> listaInformeEval = this.informeEvalDocDAO
+//                    .obtenerListaPorExpedienteEvalSinEstado(expediente.getIdExpedienteEval());
+//
+//         // Filtramos por tipoInforme si viene informado
+//            if (listaInformeEval != null && tipoInforme != null) {
+//                listaInformeEval = listaInformeEval.stream()
+//                        .filter(inf -> inf.getIdInforme() != null
+//                                && inf.getIdInforme().getTipoInformeDTO() != null
+//                                && tipoInforme.equals(inf.getIdInforme().getTipoInformeDTO().getIdValor()))
+//                        .collect(Collectors.toList());
+//            }
+//
 //            if (listaInformeEval == null || listaInformeEval.isEmpty()) {
-//                // Reemplazar por una constante de "No hay documentos" si existe
-//                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS); 
+//                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS);
 //                return;
 //            }
 //
 //            byte[] zipBytes;
 //            int archivosAgregados = 0;
 //
-//            // Uso de try-with-resources para garantizar el cierre de streams automáticamente
 //            try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
 //                 ZipOutputStream zos = new ZipOutputStream(baos)) {
-//                
+//
 //                for (InformeEvalDocDTO informe : listaInformeEval) {
-//                    // Corrección del NullPointerException invirtiendo el .equals()
-//                    if ("S".equals(informe.getItFirmado()) || informe.getItFirmado() == null) {
-//                        
-//                        if (informe.getCdFica() != null) {
-//                            int cdFica = Integer.parseInt(informe.getCdFica());
-//                            FicaFichero ficaFichero = this.ficaService.recuperar(cdFica);
-//                            
-//                            if (ficaFichero != null && ficaFichero.getDatosFichero() != null) {
-//                                String nombreFichero = this.expedienteService.toUnicodeEscaped(ficaFichero.getNombreFichero());
-//                                
-//                                ZipEntry zipEntry = new ZipEntry(nombreFichero+"_"+informe.getItFirmado());
-//                                zos.putNextEntry(zipEntry);
-//                                zos.write(ficaFichero.getDatosFichero());
-//                                zos.closeEntry(); // Cierra la entrada del archivo actual
-//                                archivosAgregados++;
+//                    if (informe.getCdFica() != null) {
+//                        int cdFica = Integer.parseInt(informe.getCdFica());
+//                        FicaFichero ficaFichero = this.ficaService.recuperar(cdFica);
+//
+//                        if (ficaFichero != null && ficaFichero.getDatosFichero() != null) {
+//                            String nombreOriginal = ficaFichero.getNombreFichero();
+//                            String nombreModificado = nombreOriginal;
+//
+//                            // --- CONTROL DE NOMBRES SEGÚN FIRMA ---
+//                            String sufijo = null;
+//                            if ("S".equalsIgnoreCase(informe.getItFirmado())) {
+//                                sufijo = "_firmado";
+//                            } else if ("N".equalsIgnoreCase(informe.getItFirmado())) {
+//                                sufijo = "_anonimizado";
 //                            }
+//
+//                            if (sufijo != null) {
+//                                if (nombreOriginal.contains(".")) {
+//                                    int ultimoPunto = nombreOriginal.lastIndexOf(".");
+//                                    String nombreSinExt = nombreOriginal.substring(0, ultimoPunto);
+//                                    String ext = nombreOriginal.substring(ultimoPunto);
+//                                    // Ejemplo: "Informe evaluación económica_firmado.pdf" o "..._anonimizado.pdf"
+//                                    nombreModificado = nombreSinExt + sufijo + ext;
+//                                } else {
+//                                    nombreModificado = nombreOriginal + sufijo;
+//                                }
+//                            }
+//
+//                            String nombreFicheroFinal = this.expedienteService.toUnicodeEscaped(nombreModificado);
+//
+//                            ZipEntry zipEntry = new ZipEntry(nombreFicheroFinal);
+//                            zos.putNextEntry(zipEntry);
+//                            zos.write(ficaFichero.getDatosFichero());
+//                            zos.closeEntry();
+//                            archivosAgregados++;
 //                        }
-//                    }   
+//                    }
 //                }
-//                
-//                // Forzamos el cierre manual interno antes de extraer los bytes del ByteArrayOutputStream
+//
 //                zos.finish();
 //                zipBytes = baos.toByteArray();
 //            }
 //
-//            // Si se procesó la lista pero ningún documento cumplió los criterios
 //            if (archivosAgregados == 0) {
-//                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS); // O un mensaje de "no hay ficheros válidos"
+//                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS);
 //                return;
 //            }
 //
-//            // Enviar la descarga al navegador
 //            UtilesWeb.openFile(zipBytes, "zip", "Expediente_" + expediente.getIdExpedienteEval() + "_documentos");
 //
 //        } catch (Exception ex) {
@@ -1145,71 +1167,117 @@ public class EvaluacionBean {
 //            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTE);
 //        }
 //    }
+//    
     
-    public void descargarZipDocumentosFicaInforme(ExpedienteEvalDTO expediente) {
-        if (expediente == null || expediente.getCdFica() == null) {
+    public void descargarZipDocumentosFicaInforme(ExpedienteEvalDTO expediente, Integer tipoInforme) {
+        if (expediente == null || expediente.getIdExpedienteEval() == null) {
             log.error(ConstantesWeb.Mensajes.ERROR_CODIGO_FICA_DOCUMENTO);
             AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_CODIGO_FICA_DOCUMENTO);
             return;
         }
 
         try {
-            List<InformeEvalDocDTO> listaInformeEval = this.informeEvalDocDAO.obtenerListaPorExpedienteEvalSinEstado(expediente.getIdExpedienteEval());
-            
-            if (listaInformeEval == null || listaInformeEval.isEmpty()) {
-                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS); 
+            // 1. Informes de evaluación (InformeEvalDoc)
+            List<InformeEvalDocDTO> listaInformeEval = this.informeEvalDocDAO
+                    .obtenerListaPorExpedienteEvalSinEstado(expediente.getIdExpedienteEval());
+
+            if (listaInformeEval != null && tipoInforme != null) {
+                listaInformeEval = listaInformeEval.stream()
+                        .filter(inf -> inf.getIdInforme() != null
+                                && inf.getIdInforme().getTipoInformeDTO() != null
+                                && tipoInforme.equals(inf.getIdInforme().getTipoInformeDTO().getIdValor()))
+                        .collect(Collectors.toList());
+            }
+
+            // 2. Documentos del expediente de evaluación (tabla saii_expe_doc_eval)
+            List<ExpedienteDocEvalDTO> listaDocExpEval = this.expedienteDocEvalDAO
+                    .obtenerDocumentosExpedienteDocEval(expediente.getIdExpedienteEval());
+
+            boolean sinInformes = (listaInformeEval == null || listaInformeEval.isEmpty());
+            boolean sinDocsEval = (listaDocExpEval == null || listaDocExpEval.isEmpty());
+
+            if (sinInformes && sinDocsEval) {
+                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS);
                 return;
             }
 
             byte[] zipBytes;
             int archivosAgregados = 0;
+            Set<String> nombresAgregados = new HashSet<>();
 
             try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
                  ZipOutputStream zos = new ZipOutputStream(baos)) {
-                
-                for (InformeEvalDocDTO informe : listaInformeEval) {
-                    if ("S".equals(informe.getItFirmado()) || informe.getItFirmado() == null) {
-                        
+
+                // A) Añadir los de InformeEvalDoc
+                if (!sinInformes) {
+                    for (InformeEvalDocDTO informe : listaInformeEval) {
                         if (informe.getCdFica() != null) {
                             int cdFica = Integer.parseInt(informe.getCdFica());
                             FicaFichero ficaFichero = this.ficaService.recuperar(cdFica);
-                            
+
                             if (ficaFichero != null && ficaFichero.getDatosFichero() != null) {
                                 String nombreOriginal = ficaFichero.getNombreFichero();
                                 String nombreModificado = nombreOriginal;
 
-                                // --- CONTROL DE NOMBRES SEGÚN FIRMA ---
+                                String sufijo = null;
                                 if ("S".equalsIgnoreCase(informe.getItFirmado())) {
+                                    sufijo = "_firmado";
+                                } else if ("N".equalsIgnoreCase(informe.getItFirmado())) {
+                                    sufijo = "_anonimizado";
+                                }
+
+                                if (sufijo != null) {
                                     if (nombreOriginal.contains(".")) {
                                         int ultimoPunto = nombreOriginal.lastIndexOf(".");
-                                        String nombreSinExt = nombreOriginal.substring(0, ultimoPunto);
-                                        String ext = nombreOriginal.substring(ultimoPunto);
-                                        // Ejemplo: "Informe evaluación económica_firmado.pdf"
-                                        nombreModificado = nombreSinExt + "_firmado" + ext;
+                                        nombreModificado = nombreOriginal.substring(0, ultimoPunto) + sufijo + nombreOriginal.substring(ultimoPunto);
                                     } else {
-                                        nombreModificado = nombreOriginal + "_firmado";
+                                        nombreModificado = nombreOriginal + sufijo;
                                     }
-                                } 
-                                // Si no es "S" (es null o vacío), se queda con su nombreOriginal intacto
+                                }
 
                                 String nombreFicheroFinal = this.expedienteService.toUnicodeEscaped(nombreModificado);
-                                
-                                ZipEntry zipEntry = new ZipEntry(nombreFicheroFinal);
-                                zos.putNextEntry(zipEntry);
+                                while (nombresAgregados.contains(nombreFicheroFinal)) {
+                                    nombreFicheroFinal = "copia_" + nombreFicheroFinal;
+                                }
+                                nombresAgregados.add(nombreFicheroFinal);
+
+                                zos.putNextEntry(new ZipEntry(nombreFicheroFinal));
                                 zos.write(ficaFichero.getDatosFichero());
-                                zos.closeEntry(); 
+                                zos.closeEntry();
                                 archivosAgregados++;
                             }
                         }
-                    }   
+                    }
                 }
-                
+
+                // B) Añadir los de saii_expe_doc_eval
+                if (!sinDocsEval) {
+                    for (ExpedienteDocEvalDTO docEval : listaDocExpEval) {
+                        if (docEval.getCdFica() != null) {
+                            FicaFichero ficaFichero = this.ficaService.recuperar(docEval.getCdFica());
+
+                            if (ficaFichero != null && ficaFichero.getDatosFichero() != null) {
+                                String nombreFicheroFinal = this.expedienteService.toUnicodeEscaped(ficaFichero.getNombreFichero());
+                                while (nombresAgregados.contains(nombreFicheroFinal)) {
+                                    nombreFicheroFinal = "copia_" + nombreFicheroFinal;
+                                }
+                                nombresAgregados.add(nombreFicheroFinal);
+
+                                zos.putNextEntry(new ZipEntry(nombreFicheroFinal));
+                                zos.write(ficaFichero.getDatosFichero());
+                                zos.closeEntry();
+                                archivosAgregados++;
+                            }
+                        }
+                    }
+                }
+
                 zos.finish();
                 zipBytes = baos.toByteArray();
             }
 
             if (archivosAgregados == 0) {
-                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS); 
+                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTEN_DOCUMENTOS);
                 return;
             }
 
@@ -1220,6 +1288,10 @@ public class EvaluacionBean {
             AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.ERROR_EXPEDIENTE_EVAL_NO_EXISTE);
         }
     }
+    
+    
+    
+    
     
     
     public void descargarZipDocumentosFicaInforme(InformeEvalDocDTO informeVal) {
@@ -1484,7 +1556,7 @@ public class EvaluacionBean {
 
         try {
             
-            this.guardarNotaExpedienteAntesDeFinalizar();
+            //this.guardarNotaExpedienteAntesDeFinalizar();
             
             ExpedienteDTO expedienteDTO = this.expedienteService
                     .aprobarEvaluacion(this.expedienteBean.getIdExpediente());
@@ -1510,17 +1582,59 @@ public class EvaluacionBean {
     /**
      * método para aprobar los informes de los coordinadores (boton verde)
      */
+//    public void finalizarInforme(ExpedienteEvalDTO coordinador) {
+//
+//        try {
+//            
+//            if(coordinador != null) {
+//                               
+//                ExpedienteEval expedienteEval = this.expedienteEvalService.find(coordinador.getIdExpedienteEval());               
+//                expedienteEval.setEstado(new CatalogosValores (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoCoordinador.CERRADO_GESTOR)));                
+//                this.expedienteEvalService.update(expedienteEval);
+//                
+//                PrimeFaces.current().ajax().update(this.formularioEvaluacion);
+//                PrimeFaces.current().ajax().update(this.solapaEvaluacion);
+//                                
+//                AtlasMessageUtils.addInfoMessageFromBundle(
+//                        ConstantesWeb.Mensajes.EVALUACION_COORDINADOR_APROBADO_OK);
+//            }  
+//
+//        } catch (ServiceException e) {
+//            log.error(e.getMessage());
+//            AtlasMessageUtils.addInfoMessageFromBundle(
+//                    ConstantesWeb.Mensajes.EVALUACION_COORDINADOR_APROBADO_KO);
+//        }
+//
+//    }
+    
+    
     public void finalizarInforme(ExpedienteEvalDTO coordinador) {
 
         try {
             
-            if(coordinador != null) {
+            if (coordinador != null) {
+                Integer idEstadoCerradoGestor = utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.EstadoCoordinador.CERRADO_GESTOR);
                                
                 ExpedienteEval expedienteEval = this.expedienteEvalService.find(coordinador.getIdExpedienteEval());               
-                expedienteEval.setEstado(new CatalogosValores (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoCoordinador.CERRADO_GESTOR)));                
+                expedienteEval.setEstado(new CatalogosValores(idEstadoCerradoGestor));                
                 this.expedienteEvalService.update(expedienteEval);
                 
+                // Actualizamos el estado en el DTO en memoria para que el refresco AJAX lo vea ya cerrado
+                if (coordinador.getEstadoDTO() == null) {
+                    coordinador.setEstadoDTO(new CatalogosValoresDTO());
+                }
+                coordinador.getEstadoDTO().setIdValor(idEstadoCerradoGestor);
+                
+                CatalogosValores estadoCerrado = this.catalogosValoresService.find(idEstadoCerradoGestor);
+                if (estadoCerrado != null) {
+                    coordinador.getEstadoDTO().setDsValor(estadoCerrado.getDsValor());
+                    coordinador.getEstadoDTO().setNmConstante(estadoCerrado.getNmConstante());
+                }
+                this.coordinadorSeleccionado = coordinador;
+                
                 PrimeFaces.current().ajax().update(this.formularioEvaluacion);
+                PrimeFaces.current().ajax().update(this.campoEstadoExpediente);
                 PrimeFaces.current().ajax().update(this.solapaEvaluacion);
                                 
                 AtlasMessageUtils.addInfoMessageFromBundle(
@@ -1536,7 +1650,6 @@ public class EvaluacionBean {
     }
     
     
-    
     /**
      * método para rechazar los informes de los coordinadores (boton rojo)
      */
@@ -1544,7 +1657,7 @@ public class EvaluacionBean {
 
         try {
             
-            this.guardarNotaExpedienteAntesDeFinalizar();
+            //this.guardarNotaExpedienteAntesDeFinalizar();
             
             ExpedienteDTO expedienteDTO = this.expedienteService
                     .rechazarEvaluacion(this.expedienteBean.getIdExpediente());

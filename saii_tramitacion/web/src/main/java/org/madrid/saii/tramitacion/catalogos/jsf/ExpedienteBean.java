@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -1013,7 +1014,6 @@ public class ExpedienteBean extends CatalogoBean<Expediente, Integer> {
                       expediente.setBAvisoResolucion(Boolean.TRUE);
                   }
                   
-                  
                   //comprobamos el aviso de comunicaciones
                   Integer idExpedienteSeleccionado = this.getIdExpediente();
                   expedienteDTO.setBAvisoNotifCiudadano(Boolean.FALSE);
@@ -1042,9 +1042,65 @@ public class ExpedienteBean extends CatalogoBean<Expediente, Integer> {
                               )
                           );
                       }
+
+                      // --- NUEVO: Poner en rojo la pestaña Resolución si hay desistimiento expreso resuelto pendiente de enviar a PTFR ---
+                      if (!this.convocatoriasBean.isModoConsulta()) {
+                          NotificacionCiudadanoDTO notifDesistimiento = this.notificacionCiudadanoService
+                                  .buscarPresentadaPorExpedienteyAsunto(
+                                          idExpedienteSeleccionado,
+                                          this.utilConstantes.getGlobalCatalogosValores()
+                                                  .get(Constantes.TiposNotifCiudadano.DESISTIMIENTO_EXPRESO),
+                                          this.utilConstantes.getGlobalCatalogosValores()
+                                                  .get(Constantes.EstadoNotifiCiud.RESUELTA));
+
+                          if (notifDesistimiento != null && notifDesistimiento.getIdNotificacion() != null) {
+                              // Comprobamos si ya existe envío en cola/portafirmas para el trámite DESISTIMIENTO
+                              List<DocumentoPtfrDTO> lstDesistimientoPtfr = this.documentoPtfrService
+                                      .buscarPorExpedienteTramite(
+                                              idExpedienteSeleccionado,
+                                              this.utilConstantes.getGlobalCatalogosValores()
+                                                      .get(Constantes.Tramite.DESISTIMIENTO));
+
+                              if (lstDesistimientoPtfr == null || lstDesistimientoPtfr.isEmpty()) {
+                                  expedienteDTO.setBAvisoResolucion(Boolean.TRUE);
+                              }
+                          }
+                      }
                   }
+                  
+               // Comprobamos si está en PENDIENTE_DEFINITIVO y sin resolución definitiva subida,
+               // marcando el aviso en rojo SOLO si la convocatoria es de resolución INDIVIDUAL
+               Integer idEstadoPendienteDef = utilConstantes.getGlobalCatalogosValores()
+                       .get(Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO);
+               Integer idTipDocPropResDef = utilConstantes.getGlobalCatalogosValores()
+                       .get(Constantes.TipoDocumento.PROPUESTA_RESOLUCION_DEFINITIVA);
+
+               if (expediente.getEstadoDTO() != null
+                       && idEstadoPendienteDef.equals(expediente.getEstadoDTO().getIdValor())) {
+
+                   boolean tieneResDefSubida = expediente.getLstExpedienteDocDTO() != null
+                           && expediente.getLstExpedienteDocDTO().stream()
+                                   .anyMatch(ed -> ed.getTipoDocumentoDTO() != null
+                                           && idTipDocPropResDef.equals(ed.getTipoDocumentoDTO().getIdValor()));
+
+                   if (!tieneResDefSubida
+                           && this.convocatoriaDTO != null
+                           && this.convocatoriaDTO.getIdModalidadConvocatoria() != null
+                           && this.convocatoriaDTO.getIdModalidadConvocatoria().getIdValor() != null) {
+
+                       TipoResolModalidad tipoResolModalidad = this.tipoResolModalidadDAO
+                               .findByIdModalidad(this.convocatoriaDTO.getIdModalidadConvocatoria().getIdValor());
+
+                       if (tipoResolModalidad != null
+                               && Constantes.TipoResolucionModalidad.RESOLUCION_INDIVIDUAL
+                                       .equals(tipoResolModalidad.getCdTipoResolucion())) {
+                           expediente.setBAvisoResolucion(Boolean.TRUE);
+                       }
+                   }
+               }                  
     
-                }
+                }       
+                
             }
         } catch (ServiceException e) {
             log.error(ConstantesWeb.Mensajes.EXPEDIENTE_MENSAJE_CARGAR_KO, e);
@@ -3263,8 +3319,16 @@ public class ExpedienteBean extends CatalogoBean<Expediente, Integer> {
                                 if(blqComp.getDatos() != null && !blqComp.getDatos().isEmpty() &&  blqComp.getDatos().size()> i) {
                                     String valorDato = blqComp.getDatos().get(i).getDsValor();
                                     if(utilConstantes.getGlobalCatalogosValores().get(Constantes.SubTipoComponente.ID_FECHA)
-                                                .equals(blqComp.getComponenteDTO().getSubTipoDTO().getIdValor()) && valorDato != null ) {
-                                        valorDato= Utils.dateToString(dateFormat.parse(valorDato), Constantes.Utiles.FORMATO_FECHA_HORA);
+                                                .equals(blqComp.getComponenteDTO().getSubTipoDTO().getIdValor()) && StringUtils.isNotBlank(valorDato) ) {
+                                        // VMM 26/11/26 MD-3303: la fecha llega en ISO UTC (2026-11-01T23:00:00.000Z); antes se parseaba
+                                        // sin la Z (salia un dia antes y con hora 23:00/22:00). La pasamos a hora de Madrid y solo dd/MM/yyyy
+                                        try {
+                                            valorDato = DateTimeFormatter.ofPattern(Constantes.Utiles.FORMATO_FECHA)
+                                                    .format(Instant.parse(valorDato).atZone(ZoneId.of("Europe/Madrid")));
+                                        } catch (DateTimeParseException e) {
+                                            // si no viene en ISO con zona, se mantiene el formato antiguo
+                                            valorDato= Utils.dateToString(dateFormat.parse(valorDato), Constantes.Utiles.FORMATO_FECHA_HORA);
+                                        }
                                     }
                                    
                                     blqComp.getDatos().get(i).setDsValor(valorDato);

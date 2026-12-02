@@ -1970,19 +1970,33 @@
          <p:panelGrid columns="1" columnClasses="ui-g-12"
             layout="grid" styleClass="ui-panelgrid-blank"
             id="pgFinalizarRevision">
+<!--             <p:commandButton -->
+<!--                 action="#{financiacionBean.finalizarRevisionFinan}" -->
+<!--                 ajax="true" -->
+<!--                 process="@form" -->
+<!--                 class="ui-button ui-widget ui-state-default ui-corner-all ui-button-text-icon-left atlas-btn btn-success" -->
+<!--                 alt="#{bundle['boton.finalizar.revision']}" -->
+<!--                 title="#{bundle['boton.finalizar.revision']}" -->
+<!--                 value="#{bundle['boton.finalizar.revision']}" -->
+<!--                 rendered="#{!financiacionBean.esconderBotonFinalizarRevision}" -->
+<!--                 onclick="atlas.ui.Loading.showLoad('appLoading')" -->
+<!--                 oncomplete="atlas.ui.Loading.hideLoad('appLoading')" -->
+<!--                 icon="fas fa-check-square"> -->
+<!--             </p:commandButton> -->
+
             <p:commandButton
                 action="#{financiacionBean.finalizarRevisionFinan}"
-                ajax="true"
-                process="@form"
+                ajax="true" process="@form" update="panelFinanciacion"
                 class="ui-button ui-widget ui-state-default ui-corner-all ui-button-text-icon-left atlas-btn btn-success"
                 alt="#{bundle['boton.finalizar.revision']}"
                 title="#{bundle['boton.finalizar.revision']}"
                 value="#{bundle['boton.finalizar.revision']}"
                 rendered="#{!financiacionBean.esconderBotonFinalizarRevision}"
-                onclick="atlas.ui.Loading.showLoad('appLoading')"
+                onclick="jQuery('.js-celda-importe.ui-inputnumber').each(function(){ var w = PrimeFaces.widgets[this.id.replace('_input','')]; if(w){ w.setValue(w.getValue()); } }); atlas.ui.Loading.showLoad('appLoading');"
                 oncomplete="atlas.ui.Loading.hideLoad('appLoading')"
                 icon="fas fa-check-square">
             </p:commandButton>
+
         </p:panelGrid>
 
     </p:outputPanel>
@@ -2221,7 +2235,7 @@ function ejecutarRecalculoPresupuestoLocal($elementoInput) {
         });
     }
 
-    // 3. ACTUALIZAR LA FILA INFERIOR DE TOTAL GENERAL (PIE DE PÁGINA)
+    // 3. ACTUALIZAR LA FILA INFERIOR DE TOTAL GENERAL (PIE DE PÁGINA O ÚLTIMA FILA)
     var $todasLasFilas = $tabla.find('tbody tr');
     var $filaTotalGeneral = $todasLasFilas.last();
     
@@ -2229,17 +2243,24 @@ function ejecutarRecalculoPresupuestoLocal($elementoInput) {
         var $celdasFooterGlobal = $filaTotalGeneral.find('td');
         
         for (var j = 0; j < numeroAnualidades; j++) {
-            var formatoFootAnualidad = totalesColumnasAnualidades[j].toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
-            $celdasFooterGlobal.eq(j + 1).text(formatoFootAnualidad).css({ 'font-weight': 'bold', 'color': 'black', 'text-align': 'right', 'padding-right': '12px' });
+            var formatoFootAnualidad = totalesColumnasAnualidades[j].toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+            var $inputCol = $celdasFooterGlobal.eq(j + 1).find('input');
+            if ($inputCol.length) {
+                $inputCol.val(formatoFootAnualidad);
+            } else {
+                $celdasFooterGlobal.eq(j + 1).text(formatoFootAnualidad);
+            }
         }
         
-        var totalGlobalFormateado = granTotalGeneralAcumulado.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
-        $celdasFooterGlobal.eq(numeroAnualidades + 1).text(totalGlobalFormateado).css({ 'font-weight': 'bold', 'color': 'black', 'text-align': 'right', 'padding-right': '12px' });
+        var totalGlobalFormateado = granTotalGeneralAcumulado.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        var $inputTotalGen = $celdasFooterGlobal.eq(numeroAnualidades + 1).find('input');
+        if ($inputTotalGen.length) {
+            $inputTotalGen.val(totalGlobalFormateado);
+        } else {
+            $celdasFooterGlobal.eq(numeroAnualidades + 1).text(totalGlobalFormateado);
+        }
     }
 
-    if (typeof sincronizarTodasLasTablas === 'function') {
-        sincronizarTodasLasTablas();
-    }
 }
 
 

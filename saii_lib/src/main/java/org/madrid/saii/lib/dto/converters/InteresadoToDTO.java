@@ -196,6 +196,21 @@ public enum InteresadoToDTO implements Function<Interesado, InteresadoDTO> {
         if (StringUtils.isBlank(entity.getCdCodigoPostal())) {
             dto.setCdCodigoPostal(StringUtils.EMPTY);
         }
+        if (StringUtils.isBlank(entity.getDsDireccionExtra1())) {
+            dto.setDsDireccionExtra1(StringUtils.EMPTY);
+        }
+        if (StringUtils.isBlank(entity.getDsDireccionExtra2())) {
+            dto.setDsDireccionExtra2(StringUtils.EMPTY);
+        }
+        if (StringUtils.isBlank(entity.getDsLocalidadExtra())) {
+            dto.setDsLocalidadExtra(StringUtils.EMPTY);
+        }
+        if (StringUtils.isBlank(entity.getDsProvinciaExtra())) {
+            dto.setDsProvinciaExtra(StringUtils.EMPTY);
+        }
+        if (StringUtils.isBlank(entity.getCdCodigoPostalExtra())) {
+            dto.setCdCodigoPostalExtra(StringUtils.EMPTY);
+        }
         if (StringUtils.isBlank(entity.getDsNumero())) {
             dto.setDsNumero(StringUtils.EMPTY);
         }
