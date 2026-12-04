@@ -871,6 +871,12 @@ public class PdfServiceImpl implements PdfService {
                     utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_MODIFICACION_PRESP_PLAZOS_OTROS),
                     lstExpDocDTO);
 
+        } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS)
+                .equals(idTramite)) {
+            cdListadoDocEreg = this.generaFirmaReciboPresentacion(dto,
+                    utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS),
+                    lstExpDocDTO);
+
         } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO).equals(idTramite)
                 || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA).equals(idTramite)) {
             cdListadoDocEreg = this
@@ -1009,6 +1015,40 @@ public class PdfServiceImpl implements PdfService {
                         docAnexo.setFcRegistro(dto.getFcFirmaSubsanaAdm());
                         listaDocumentos.add(docAnexo);
                     }
+            } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS).equals(idTramite)) {
+
+                pdfReciboPresentacion.setCodigoEreg(dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                        .getCdEregSubsana());
+                pdfReciboPresentacion.setFcRegistro(new Date());
+
+                pdfReciboPresentacion.setCdAnexoEreg(cdListadoDocEreg);
+                pdfReciboPresentacion.setTramite(catalogosValoresService.find(idTramite));
+                this.expedienteDocDAO.insertOrUpdate(pdfReciboPresentacion);
+
+                ExpedienteModfPresupPlazosOtrosDoc expedienteModfPresupPlazosOtrosDocSubsana = new ExpedienteModfPresupPlazosOtrosDoc();
+                expedienteModfPresupPlazosOtrosDocSubsana.setExpedienteDoc(pdfReciboPresentacion);
+                ExpedienteModifPresPlazoOtra expModifOtraSubsana = new ExpedienteModifPresPlazoOtra();
+                expModifOtraSubsana.setIdExpedienteModifPresPlazoOtra(dto.getExpedienteModifOtraDTO()
+                        .getExpedienteModifPresPlazoOtraDTO().getIdExpedienteModifPresPlazoOtra());
+                expedienteModfPresupPlazosOtrosDocSubsana.setExpedienteModifPresPlazoOtra(expModifOtraSubsana);
+                expedienteModfPresupPlazosOtrosDocSubsana.setFcAltaFila(new Date());
+                expedienteModfPresupPlazosOtrosDocSubsana.setCdUsuAlta(dto.getCdUsuAlta());
+                this.expedienteModfPresupPlazosOtrosDocService.getDao()
+                        .insert(expedienteModfPresupPlazosOtrosDocSubsana);
+
+                for (ExpedienteDocDTO docDTO : lstExpDocDTO) {
+                    ExpedienteDoc docAnexo = this.expedienteDocDAO
+                            .find(docDTO.getIdExpedienteDoc());
+                    docAnexo.setEstado(
+                            new CatalogosValores(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.PENDIENTE_REVISION_SUBSANACION)));
+                    docAnexo.getEstado().setNmConstante(Constantes.EstadoDocumento.PENDIENTE_REVISION_SUBSANACION);
+                    docAnexo.setCodigoEreg(dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                            .getCdEregSubsana());
+                    docAnexo.setFcRegistro(dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                            .getFcFirmaSubsana());
+                    listaDocumentos.add(docAnexo);
+                }
+
             } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.TRAMITE_PRESENTACION_JUSTIFICACION_ECONOMICA).equals(idTramite)) {
 
                 for (ExpedienteDocDTO docDTO : lstExpDocDTO) {
@@ -1684,7 +1724,21 @@ public class PdfServiceImpl implements PdfService {
                     expedienteDTO.getConvocatoriaActDTO().getIdActor(), lstTipoImpreso);
 
             impresoDTO = impresoDTO == null ? new ImpresoDTO() : impresoDTO;
-            
+
+        } else if (idTramite.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS))) {
+            // subsanar=TRUE: no se excluyen los documentos en estado de subsanación (son
+            // precisamente los que se están presentando en esta subsanación)
+            lstDocumentosDTO = this.documentoService.obtenerDocumentosExpModifPresupPlazosOtros(
+                    expedienteDTO, lstDoc, Boolean.TRUE);
+            log.info("Documentos recuperados subsanación ModifPresupPlazosOtros: "
+                    + lstDocumentosDTO.size());
+            List<Integer> lstTipoImpreso = new ArrayList<>();
+            lstTipoImpreso.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoImpreso.FORMULARIO_MODIF_PRESUP_PLAZOS_OTROS));
+            impresoDTO = this.impresoService.buscarPorConvActor(convocatoriaDTO.getIdConvocatoria(),
+                    expedienteDTO.getConvocatoriaActDTO().getIdActor(), lstTipoImpreso);
+
+            impresoDTO = impresoDTO == null ? new ImpresoDTO() : impresoDTO;
+
         }else if (idTramite.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ACEPTACION_DESISTIMIENTO_AYUDA))) {
             lstDocumentosDTO = this.documentoService.obtenerDocumentosExpModifPresupPlazosOtros(
                     expedienteDTO, lstDoc, Boolean.FALSE);
@@ -1861,6 +1915,11 @@ public class PdfServiceImpl implements PdfService {
                         .getCdEregPresent()));
                 cdEreg=expedienteDTO.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
                         .getCdEregPresent();
+            }else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS).equals(convocatoriaPlaDTO.getTramiteDTO().getIdValor())) {
+                mapaDatosEntrada.put("codigo", Utils.formatearNmEreg(expedienteDTO.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                        .getCdEregSubsana()));
+                cdEreg=expedienteDTO.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                        .getCdEregSubsana();
             }else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO).equals(convocatoriaPlaDTO.getTramiteDTO().getIdValor())) {
                 mapaDatosEntrada.put("codigo", Utils.formatearNmEreg(expedienteDTO.getCdEregSubsanaReq()));
                 cdEreg=expedienteDTO.getCdEregSubsanaReq();
@@ -1898,7 +1957,8 @@ public class PdfServiceImpl implements PdfService {
             if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.ALEGACIONES).equals(convocatoriaPlaDTO.getTramiteDTO().getIdValor())) {
                 tituloImpreso="Formulario de alegaciones";
             }else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO).equals(convocatoriaPlaDTO.getTramiteDTO().getIdValor())
-                    || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA).equals(convocatoriaPlaDTO.getTramiteDTO().getIdValor())) {
+                    || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA).equals(convocatoriaPlaDTO.getTramiteDTO().getIdValor())
+                    || utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS).equals(convocatoriaPlaDTO.getTramiteDTO().getIdValor())) {
                 tituloImpreso="Formulario de subsanación";
             }
 
@@ -2650,6 +2710,9 @@ public class PdfServiceImpl implements PdfService {
         if (idTramite.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_MODIFICACION_PRESP_PLAZOS_OTROS))) {
             cdEreg = dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
                     .getCdEregPresent();
+        } else if (idTramite.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS))) {
+            cdEreg = dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                    .getCdEregSubsana();
         }
         // Se genera el listado de documentos y se anexa
         byte[] listadoDoc = this.generarAnexoDocumentacion(dto, idTramite, lstDoc);
@@ -2788,6 +2851,7 @@ public class PdfServiceImpl implements PdfService {
                     .equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_ADMINISTRATIVA))
                     ||idTramite.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_REQUISITO ))
                     || idTramite.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.NOTIFICACION_CIUDADANO))
+                    || idTramite.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS))
                     )) {
                 
                 ExpedienteDocDTO expedienteDocDTO = this.expedienteDocService.buscarId(idExpedienteDoc);
@@ -6105,6 +6169,62 @@ public class PdfServiceImpl implements PdfService {
                 utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.PRESENTACION_MODIFICACION_PRESP_PLAZOS_OTROS),
                 null, dto.getListaDocumentosPresup());
 
+    }
+
+    @Override
+    public void generaFirmaReciboSubsanacionPresupPlazosOtros(ExpedienteDTO dto)
+            throws ServiceException {
+
+        dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                .setFcFirmaSubsana(new Date());
+
+        ImpresoDTO impresoPresupPlazosOtros = dto.getImpresoModificacionesPresupPlazosOtrosDTO();
+
+        if (impresoPresupPlazosOtros != null
+                && StringUtils.isNotBlank(impresoPresupPlazosOtros.getCdIdentificacion())) {
+
+            Integer indexContains = impresoPresupPlazosOtros.getCdIdentificacion().indexOf('_');
+            if (indexContains < 0) {
+                dto.setCdAsunto(impresoPresupPlazosOtros.getCdIdentificacion());
+            } else {
+                dto.setCdAsunto(
+                        impresoPresupPlazosOtros.getCdIdentificacion().substring(0, indexContains));
+            }
+        }
+
+        // Se recupera el asunto del dto
+        String cdAsunto = dto.getCdAsunto();
+
+        // Se recupera el código de la unidad administrativa
+        Solicitud solicitud = this.solicitudDAO.find(dto.getIdSolicitud());
+
+        Integer unidadAdmin = calcularUnidadAdmin(solicitud);
+
+        UnidadAdminDTO unidadAdminDTO = this.unidadAdminService.buscarId(unidadAdmin);
+
+        String cdUnidad = unidadAdminDTO.getCdUnidad();
+
+        // **********************************************************//
+        // 1.- Registro de Entrada a EREG de la subsanación.
+        // **********************************************************/
+        log.info("[PASO 1] - Registro de entrada en EREG de la subsanación de la modificación Presup plazos otros");
+        dto = this.eregAdmeService.generarEntradaPresupPlazosOtros(dto, cdAsunto, cdUnidad,
+                Boolean.TRUE);
+        log.info("Se ha generado la entrada: ");
+        log.info("Código: " + dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                .getCdEregSubsana());
+        log.info("Destino: " + dto.getExpedienteModifOtraDTO().getExpedienteModifPresPlazoOtraDTO()
+                .getDsDestinoEreg());
+
+        // **********************************************************//
+        // 2.- Generamos, firmamos y anexamos a EREG el listado de los
+        // documentos subsanados (o pendientes de subsanar) de la modificación
+        // **********************************************************/
+        log.info("[PASO 2] - Generamos el listado de anexos subsanados que se adjuntan a la subsanación");
+        this.generarFirmarListadoAnexos(dto,
+                utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS),
+                null, dto.getListaDocumentosPresup());
     }
 
     public byte[] obtenerPlantillaModPresupPlazosOtros(ExpedienteDTO dto,

@@ -403,6 +403,10 @@ public enum ExpedienteToDTO implements Function<Expediente, ExpedienteDTO> {
             if (entity.getConvocatoriaSubmod() != null) {
                 dto.setConvocatoriaSubmodDTO(ConvocatoriaSubmodToDTO.INSTANCE.apply(entity.getConvocatoriaSubmod()));
             }
+            
+            if (StringUtils.isBlank(entity.getTlObsIntervencion())) {
+                dto.setTlObsIntervencion(StringUtils.EMPTY);
+            }
 
             dto.setEsEstadoEvalEnEvaluacion(this.calcularEstadoEvalEnEvaluacion(dto));
 

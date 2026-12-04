@@ -348,6 +348,9 @@ public final class Constantes {
         public static final Integer RESOLUCION_PROVISIONAL = 305;
 
         public static final Integer RESOLUCION_PLAZO_OFICIO = 306;
+
+        /** VMM 01/12/26 MD-3320: Notificacion concesion (documento comun de la resolucion de concesion) */
+        public static final Integer NOTIFICACION_CONCESION = 307;
         
         public static final Integer CONTRATO = 1531;
         
@@ -1340,6 +1343,9 @@ public final class Constantes {
 	
 	 public static final String PLANTILLA_RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO = "SAII-excl_desis";
 
+        // VMM 01/12/26 MD-3320: tipo de documento de Portafirmas de la concesion conjunta (tramite 413)
+        public static final String PLANTILLA_RESOLUCION_CONCESION_CONV = "SAII-Resol_Con";
+
     }
 
     /**
@@ -1649,6 +1655,10 @@ public final class Constantes {
         public static final String ERROR_ESTADO_REPRESENTANTE_LEGAL = "Error no puede acceder por encontrarse en el estado ";
         
         public static final String ERROR_FECHA_VIGENCIA_REPRESENTANTE_LEGAL ="Error no puede acceder por estar fuera de vigencia, las fechas de vigencia: ";
+        
+        public static final String ERROR_IMPRESO_SIN_BLOQUES = "El impreso no tiene bloques configurados.";
+
+        public static final String ERROR_IMPRESO_BLOQUE_DOCUMENTOS_SIN_CONFIGURAR = "El bloque de documentos del impreso no tiene ningún documento configurado.";
         
     }
 
@@ -3448,6 +3458,9 @@ public final class Constantes {
         
         /** Constante tipoSubsanacion - contratos */
         public static final String TIPO_SUBSANACION_CONTRATO = "subsanacionContrato";
+
+        /** Constante tipoSubsanacion - modificación presupuesto/plazos/otros (sin actas) */
+        public static final String TIPO_SUBSANACION_MOD_PRESP_PLAZOS_OTROS = "modPresPlazosOtros";
         
         /** Constante itAutoriza */
         public static final String IT_AUTORIZA = "itAutoriza";
@@ -3996,7 +4009,13 @@ public final class Constantes {
         
         
         public static final Integer PRESENTACION_MODIFICACION_PRESP_PLAZOS_OTROS = 1751;
-        
+
+        /** Constante Tramite de Presentación de Subsanación - Modificación presupuestaria sin actas */
+        public static final Integer PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS = 517;
+
+        /** Constante Tramite de Requerimiento de Subsanación (notificación PTFR) - Modificación presupuestaria sin actas */
+        public static final Integer REQUERIMIENTO_SUBSANACION_MOD_PRESP_PLAZOS_OTROS = 518;
+
         // MD-2190 Quitamos la declaración de la constante del trámite de alegaciones exclusión provisional
         /* Constante Tramite Alegaciones de exclusión provisional */
 //        public static final Integer ALEGACIONES_EXCLUSION_PROVISIONAL = 1772;

@@ -23,12 +23,15 @@ import org.apache.commons.lang3.StringUtils;
 import org.madrid.core.fica.FicaFichero;
 import org.madrid.core.fica.FicaMetadatos;
 import org.madrid.saii.lib.dto.CatalogosValoresDTO;
+import org.madrid.saii.lib.dto.DocumentoPtfrDTO;
 import org.madrid.saii.lib.dto.ExpedienteDocDTO;
 import org.madrid.saii.lib.dto.NotificacionCiudadanoDTO;
+import org.madrid.saii.lib.services.DocumentoPtfrService;
 import org.madrid.saii.lib.services.NotificacionCiudadanoService;
 import org.madrid.saii.lib.util.Constantes;
 import org.madrid.saii.lib.util.UtilConstantes;
 import org.madrid.saii.lib.util.Utils;
+import org.madrid.saii.tramitacion.jsf.InfoUsuarioBean;
 import org.madrid.saii.tramitacion.jsf.utils.ConstantesWeb;
 import org.madrid.saii.tramitacion.jsf.utils.UtilesWeb;
 import org.primefaces.model.UploadedFile;
@@ -84,6 +87,12 @@ public class ComunCiudadanoBean {
     @Autowired
     @Qualifier("ficaService")
     private FicaService ficaService;
+    
+    @Autowired
+    private InfoUsuarioBean infoUsuarioBean;
+
+    @Autowired
+    private DocumentoPtfrService documentoPtfrService;
 
     /** Recupera los tipos de notificación al abrir el formulario de alta. */
     public void agregarComunicacion() {
@@ -209,90 +218,86 @@ public class ComunCiudadanoBean {
         this.paginaComunicaciones = null;
     }
 
-    /** El cambio de revisión actualiza solo el estado, conservando el resto de los datos. 
-     * @throws ServiceException */
-    public void cambiarRevision(NotificacionCiudadanoDTO comunicacion, boolean revisada) throws ServiceException {
-        if (!this.puedeModificar()) {
-            comunicacion.setRevisada(Constantes.EstadoNotifiCiud.RESUELTA.equals(
-                    comunicacion.getEstadoDTO().getNmConstante()));
+    /**
+     * Comprueba el permiso y el estado de la comunicación para mostrar el botón de revisión.
+     */
+    public boolean puedeRevisar(NotificacionCiudadanoDTO comunicacion) {
+        return this.perfilPuedeRevisar()
+                && comunicacion != null && comunicacion.getEstadoDTO() != null
+                && Constantes.EstadoNotifiCiud.PENDIENTE_REVISION.equals(comunicacion.getEstadoDTO().getNmConstante());
+    }
+
+    private boolean perfilPuedeRevisar() {
+        return this.getIdExpediente() != null
+                && !this.expedienteBean.getConvocatoriasBean().isModoConsulta()
+                && !Boolean.TRUE.equals(this.expedienteBean.getExpedienteDTO().getModoConsulta())
+                && (Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestor())
+                        || Boolean.TRUE.equals(this.infoUsuarioBean.getRolSupervisor())
+                        || Boolean.TRUE.equals(this.infoUsuarioBean.getRolAdministrador())
+                        || Boolean.TRUE.equals(this.infoUsuarioBean.getRolSuperAdministrador()));
+    }
+
+    /**
+     * Marca la comunicación como revisada y actualiza los avisos del expediente.
+     */
+    public void actualizarRevision(NotificacionCiudadanoDTO comunicacion) {
+        if (!this.perfilPuedeRevisar()) {
+            AtlasMessageUtils.addErrorMessageFromBundle("comunicacionCiudadano.revision.sinPermiso");
             return;
         }
         try {
-            CatalogosValoresDTO estadoRevision = this.notificacionCiudadanoService.actualizarRevision(
-                    comunicacion.getIdNotificacion(), this.getIdExpediente(), revisada);
-            comunicacion.setEstadoDTO(estadoRevision);
-            
-            // Invalidamos la caché de paginación
+            NotificacionCiudadanoDTO revisada = this.notificacionCiudadanoService.actualizarRevision(
+                    comunicacion.getIdNotificacion(), this.getIdExpediente());
             this.paginaComunicaciones = null;
             
-            // Recalculamos el indicador rojo de la pestaña en expedienteDTO
-            if (this.expedienteBean != null && this.expedienteBean.getExpedienteDTO() != null) {
-                boolean hayPendientes = !revisada || this.existenComunicacionesPendientes();
-                this.expedienteBean.getExpedienteDTO().setBAvisoNotifCiudadano(hayPendientes);
-            }
-            
             AtlasMessageUtils.addInfoMessageFromBundle(ConstantesWeb.Mensajes.GUARDAR_OK);
+            this.actualizarAvisosRevision(revisada);
         } catch (ServiceException e) {
-            comunicacion.setRevisada(Constantes.EstadoNotifiCiud.RESUELTA.equals(
-                    comunicacion.getEstadoDTO().getNmConstante()));
-            log.error("Error al cambiar la revisión de la comunicación", e);
-            AtlasMessageUtils.addErrorMessage(e.getMessage());
-        }
-        
-        // Recalculamos el indicador rojo de Comunicaciones del ciudadano
-        if (this.expedienteBean != null && this.expedienteBean.getExpedienteDTO() != null) {
-            boolean hayPendientes = !revisada || this.existenComunicacionesPendientes();
-            this.expedienteBean.getExpedienteDTO().setBAvisoNotifCiudadano(hayPendientes);
-
-            // Comprobamos si hay desistimiento expreso resuelto para poner en rojo la pestaña Resolución
-            NotificacionCiudadanoDTO notifDesistimiento = this.notificacionCiudadanoService
-                    .buscarPresentadaPorExpedienteyAsunto(
-                            this.getIdExpediente(),
-                            this.utilConstantes.getGlobalCatalogosValores()
-                                    .get(Constantes.TiposNotifCiudadano.DESISTIMIENTO_EXPRESO),
-                            this.utilConstantes.getGlobalCatalogosValores()
-                                    .get(Constantes.EstadoNotifiCiud.RESUELTA));
-
-            boolean tieneDesistimientoResuelto = (notifDesistimiento != null
-                    && notifDesistimiento.getIdNotificacion() != null);
-
-            if (tieneDesistimientoResuelto) {
-                // Se pone en rojo (salvo que ya esté enviado a portafirmas/notificado)
-                this.expedienteBean.getExpedienteDTO().setBAvisoResolucion(Boolean.TRUE);
-            } else if (!revisada && comunicacion.getAsuntoDTO() != null
-                    && Objects.equals(comunicacion.getAsuntoDTO().getIdValor(),
-                            this.utilConstantes.getGlobalCatalogosValores()
-                                    .get(Constantes.TiposNotifCiudadano.DESISTIMIENTO_EXPRESO))) {
-                // Si se desmarca el check de desistimiento expreso, se quita el aviso rojo
-                this.expedienteBean.getExpedienteDTO().setBAvisoResolucion(Boolean.FALSE);
-            }
+            log.error("Error en la revisión de la comunicación", e);
+            String mensaje = e.getMessage();
+            AtlasMessageUtils.addErrorMessageFromBundle(mensaje != null
+                    && mensaje.startsWith("comunicacionCiudadano.revision.")
+                            ? mensaje : "comunicacionCiudadano.revision.error");
         }
 
     }
     
-    private boolean existenComunicacionesPendientes() throws ServiceException {
-        List<AtlasFilter> filtros = new ArrayList<>();
-        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_IDEXPEDIENTE,
-                this.getIdExpediente(), Operador.EQUALS));
-        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
-        
-        int total = this.notificacionCiudadanoService.count(filtros);
-        if (total == 0) {
-            return false;
-        }
-        
-        List<NotificacionCiudadanoDTO> todas = this.notificacionCiudadanoService
-                .buscarComunicaciones(0, total, filtros, new ArrayList<>());
-                
-        for (NotificacionCiudadanoDTO notif : todas) {
-            if (notif.getEstadoDTO() == null 
-                    || !Constantes.EstadoNotifiCiud.RESUELTA.equals(notif.getEstadoDTO().getNmConstante())) {
-                return true;
+    private void actualizarAvisosRevision(NotificacionCiudadanoDTO comunicacion) {
+        try {
+            List<AtlasFilter> filtros = new ArrayList<>();
+            filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_IDEXPEDIENTE,
+                    this.getIdExpediente(), Operador.EQUALS));
+            filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+            filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_ESTADO_IDVALOR,
+                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoNotifiCiud.PENDIENTE_REVISION),
+                    Operador.EQUALS));
+            this.expedienteBean.getExpedienteDTO().setBAvisoNotifCiudadano(
+                    this.notificacionCiudadanoService.count(filtros) > 0);
+
+            if (comunicacion.getAsuntoDTO() != null && Objects.equals(comunicacion.getAsuntoDTO().getIdValor(),
+                    this.utilConstantes.getGlobalCatalogosValores()
+                            .get(Constantes.TiposNotifCiudadano.DESISTIMIENTO_EXPRESO))) {
+                Integer tramite = this.utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.DESISTIMIENTO);
+                List<DocumentoPtfrDTO> envios = this.documentoPtfrService
+                        .buscarPorExpedienteTramite(this.getIdExpediente(), tramite);
+                if (envios == null || envios.isEmpty()) {
+                    this.expedienteBean.getExpedienteDTO().setBAvisoResolucion(Boolean.TRUE);
+                }
             }
+        } catch (ServiceException e) {
+            log.error("Error al actualizar los avisos del expediente tras revisar la comunicación", e);
+            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_LISTADO);
         }
-        return false;
     }
 
+    /**
+     * Formatea la fecha de revisión para la columna Revisión.
+     */
+    public String formatearFechaRevision(Date fecha) {
+        SimpleDateFormat formato = new SimpleDateFormat("dd/MM/yyyy");
+        formato.setTimeZone(TimeZone.getTimeZone("Europe/Madrid"));
+        return fecha == null ? "" : formato.format(fecha);
+    }
 
     public String formatearCodigoEreg(String codigoEreg) {
         if (StringUtils.isBlank(codigoEreg) || codigoEreg.contains("/") || codigoEreg.length() != 11) {

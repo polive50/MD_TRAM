@@ -312,6 +312,9 @@ public class Expediente implements Serializable {
     
     private CatalogosValores estadoConcesion; 
     
+    private String itRevIntervencion;
+    private String tlObsIntervencion;
+    
     
     // ////////////////////////////////////////////////////////
     // /////////////////////////////// CONSTRUCTORES
@@ -1172,5 +1175,24 @@ public class Expediente implements Serializable {
         this.autorizado = autorizado;
     }
     
+
+
+    @Column(name = "IT_REV_INTERVENCION", nullable = true, length = 1)
+    public String getItRevIntervencion() {
+        return this.itRevIntervencion;
+    }
+
+    public void setItRevIntervencion(String itRevIntervencion) {
+        this.itRevIntervencion = itRevIntervencion;
+    }
+
+    @Column(name = "TL_OBS_INTERVENCION", nullable = true, length = 2000)
+    public String getTlObsIntervencion() {
+        return this.tlObsIntervencion;
+    }
+
+    public void setTlObsIntervencion(String tlObsIntervencion) {
+        this.tlObsIntervencion = tlObsIntervencion;
+    }
    
 }

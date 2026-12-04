@@ -181,7 +181,19 @@ public class ComboBean extends CatalogoBean<Catalogos, Integer> {
             Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_DESISTIDO,
             Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL,
             Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL,
-            Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO);
+            Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO,
+            // VMM 02/12/26 MD-3329: estados nuevos que tambien se asignan a Expediente.estado y faltaban en el filtro
+            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO,
+            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO,
+            Constantes.EstadoExpediente.CONCEDIDO_PROVISIONAL_PENDIENTE_REVISION_ACEPTACION_DESIST,
+            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO,
+            Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO,
+            // VMM 02/12/26 MD-3329: estados presentes en ID_ESTADO de expedientes de PRO que tampoco estaban en el filtro
+            Constantes.EstadoExpediente.PENDIENTE_REVISION,
+            Constantes.EstadoExpediente.PENDIENTE_PRESENTACION_CONTRATOS,
+            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_EXCLUSION_DEFINITIVO,
+            Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DESISTIMIENTO_DEFINITIVO,
+            Constantes.EstadoExpediente.EXCLUIDO_PROVISIONAL);
 
     /**
      * VMM 23/09/26 MD-2133: combo de CatalogosValoresDTO para los estados de solicitud, usado en el filtro

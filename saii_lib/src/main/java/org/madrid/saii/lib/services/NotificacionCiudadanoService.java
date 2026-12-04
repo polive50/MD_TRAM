@@ -88,8 +88,10 @@ public interface NotificacionCiudadanoService
     public NotificacionCiudadanoDTO registrarComunicacion(NotificacionCiudadanoDTO comunicacion)
             throws ServiceException;
 
-    /** Actualiza únicamente el estado de revisión de una comunicación del expediente. */
-    public CatalogosValoresDTO actualizarRevision(Integer idNotificacion, Integer idExpediente, boolean revisada)
+    /**
+     * Marca como resuelta una comunicación pendiente y registra la revisión.
+     */
+    NotificacionCiudadanoDTO actualizarRevision(Integer idNotificacion, Integer idExpediente)
             throws ServiceException;
 
     /** Recupera los adjuntos activos de una comunicación del expediente seleccionado. */

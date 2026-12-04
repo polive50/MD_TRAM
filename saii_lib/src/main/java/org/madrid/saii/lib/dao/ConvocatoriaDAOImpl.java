@@ -165,5 +165,22 @@ implements ConvocatoriaDAO {
 
             return executeUniqueHQLQuery;
         }
+
+    @Override
+    public Boolean esAceptaProv(Integer idConvocatoria) {
+        Boolean aceptaProv = Boolean.FALSE;
+        if (idConvocatoria != null && idConvocatoria > 0) {
+            StringBuilder queryHql = new StringBuilder();
+            queryHql.append(" SELECT c.itAceptaProv ");
+            queryHql.append(" FROM Convocatoria AS c ");
+            queryHql.append(" WHERE c.idConvocatoria = :idConvocatoria ");
+            queryHql.append(" AND c.fcBajaFila IS NULL");
+            Map<String, Object> params = new HashMap<>();
+            params.put("idConvocatoria", idConvocatoria);
+            Object resultado = super.executeUniqueHQLQuery(queryHql.toString(), params);
+            aceptaProv = resultado != null && "S".equalsIgnoreCase(resultado.toString().trim());
+        }
+        return aceptaProv;
+    }
  
 }

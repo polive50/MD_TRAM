@@ -110,4 +110,11 @@ public class RegistroEregDTO implements Serializable {
      */
     private Boolean esDescargaZipNotificacionCiudadano;
 
+    /**
+     * Atributo que representa si la descarga será del ZIP de la subsanación de
+     * la modificación presupuestaria sin actas (recibo presentado con
+     * CD_EREG_SUBSANA, distinto del de la presentación de la modificación)
+     */
+    private Boolean esDescargaZipSubsanacionModPresupPlazoOtros;
+
 }

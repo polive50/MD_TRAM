@@ -21,18 +21,23 @@
             sortMode="single" reflow="true" pijama="true" export="false">
             <atlasp:columnaListaPaginada label="#{bundle['convocatorias.detalle.solicitudes.expedientes.comunicaciones.label.revision']}" filtrable="false" order="false" exportable="false" width="5%">
                 <ui:define name="value">
-<!--                     <p:selectBooleanCheckbox value="#{item.revisada}" -->
-<!--                         disabled="#{convocatoriasBean.modoConsulta or expedienteBean.expedienteDTO.modoConsulta}"> -->
-<!--                         <p:ajax process="@this" update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas:panelComunCiudadano" -->
-<!--                             listener="#{comunCiudadanoBean.cambiarRevision(item, item.revisada)}" /> -->
-<!--                     </p:selectBooleanCheckbox> -->
 
-                    <p:selectBooleanCheckbox value="#{item.revisada}"
-                        disabled="#{convocatoriasBean.modoConsulta or expedienteBean.expedienteDTO.modoConsulta}">
-                        <p:ajax process="@this"
-                            update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas"
-                            listener="#{comunCiudadanoBean.cambiarRevision(item, item.revisada)}" />
-                    </p:selectBooleanCheckbox>
+                    <p:commandButton value="#{bundle['comunicacionCiudadano.revision.boton']}"
+                        title="#{bundle['comunicacionCiudadano.revision.boton']}"
+                        styleClass="atlas-btn btn-secondary" icon="fas fa-check"
+                        ajax="true" process="@this" rendered="#{comunCiudadanoBean.puedeRevisar(item)}"
+                        action="#{comunCiudadanoBean.actualizarRevision(item)}"
+                        update=":convocatoriaForm:contenedorSolapas:contenedorRevisionSolapas">
+                        <p:confirm header="#{bundle['comunicacionCiudadano.revision.boton']}"
+                            message="#{bundle['comunicacionCiudadano.revision.confirmar']}" icon="ui-icon-alert" />
+                    </p:commandButton>
+                    <h:outputFormat value="#{bundle['comunicacionCiudadano.revision.detalle']}"
+                        rendered="#{item.revisada and not empty item.cdUsuModif and not empty item.fcModifFila}">
+                        <f:param value="#{item.cdUsuModif}" />
+                        <f:param value="#{comunCiudadanoBean.formatearFechaRevision(item.fcModifFila)}" />
+                    </h:outputFormat>
+                    <h:outputText value="#{bundle['comunicacionCiudadano.revision.revisada']}"
+                        rendered="#{item.revisada and (empty item.cdUsuModif or empty item.fcModifFila)}" />
 
                 </ui:define>
             </atlasp:columnaListaPaginada>

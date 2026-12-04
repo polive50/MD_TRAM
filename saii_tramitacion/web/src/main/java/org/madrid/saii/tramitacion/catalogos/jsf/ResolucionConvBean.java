@@ -23,6 +23,7 @@ import javax.faces.event.AjaxBehaviorEvent;
 
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.hssf.usermodel.HSSFCell;
 import org.apache.poi.hssf.usermodel.HSSFCellStyle;
 import org.apache.poi.hssf.usermodel.HSSFFont;
@@ -52,6 +53,7 @@ import org.madrid.saii.lib.dto.ConvocatoriaGestorDTO;
 import org.madrid.saii.lib.dto.DocumentoPtfrDTO;
 import org.madrid.saii.lib.dto.ExpedienteDTO;
 import org.madrid.saii.lib.dto.ExpedienteDocDTO;
+import org.madrid.saii.lib.dto.ImpresoDTO;
 import org.madrid.saii.lib.dto.PropuestaResolucionDTO;
 import org.madrid.saii.lib.dto.ResolucionConcesionDTO;
 import org.madrid.saii.lib.dto.ResolucionExclusionDesistimientoDTO;
@@ -62,6 +64,7 @@ import org.madrid.saii.lib.services.ConvocatoriaService;
 import org.madrid.saii.lib.services.DocumentoPtfrService;
 import org.madrid.saii.lib.services.ExpedienteDocService;
 import org.madrid.saii.lib.services.ExpedienteService;
+import org.madrid.saii.lib.services.ImpresoService;
 import org.madrid.saii.lib.services.SolicitudService;
 import org.madrid.saii.lib.util.Constantes;
 import org.madrid.saii.lib.util.UtilConstantes;
@@ -136,6 +139,16 @@ public class ResolucionConvBean {
     
     /** PDF sin firmar de la resolución de concesión. */
     private UploadedFile archivoResolucionConcesion;
+
+    /** VMM 01/12/26 MD-3320: PDF de la Notificacion de concesion (tipo 307), comun a concedidos y denegados */
+    private UploadedFile archivoNotificacionConcesion;
+
+    /** VMM 01/12/26 MD-3320: PDF de la Resolucion definitiva firmada (tipo 304), comun a concedidos y denegados */
+    private UploadedFile archivoResolucionFirmadaConcesion;
+
+    /** VMM 01/12/26 MD-3320: cache por peticion de si la convocatoria ya tiene envios del tramite Concesion (413) */
+    private Boolean envioConcesionRealizado;
+    private Integer idConvocatoriaEnvioConcesionConsultada;
     
     /** Fichero de resolucion propuesta de resolcuion definitiva **/
     private UploadedFile archivoPropuestaDefinitiva;
@@ -227,6 +240,14 @@ public class ResolucionConvBean {
     @Autowired
     @Qualifier("expedienteService")
     private ExpedienteService expedienteService;
+    
+    /**
+     * Servicio de expedienteService
+     */
+    @Autowired
+    @Qualifier("impresoService")
+    private ImpresoService impresoService;
+    
     
     @Autowired
     @Qualifier("solicitudService")
@@ -1085,6 +1106,384 @@ public class ResolucionConvBean {
         this.enviarResolucionConcesionPortafirmasValidada();
     }
 
+    // =========================================================================
+    // VMM 01/12/26 MD-3320: documento "Notificacion" (tipo 307, tramite Concesion 413), comun a todos
+    // los expedientes de los listados Concedidos y Denegados. Es el que se firma en Portafirmas y se
+    // notifica por NOTE.
+    // =========================================================================
+
+    /**
+     * VMM 01/12/26 MD-3320: solo el Gestor asignado (no gestor excepcional), el Administrador y el
+     * Superadministrador, fuera de modo consulta y mientras no haya ningun envio del tramite Concesion
+     * (413) en la convocatoria. Auditor, Gestor externo y gestores excepcionales solo descargan.
+     */
+    public boolean habilitarSubirNotificacionConcesion() {
+        if (this.idConvocatoria == null && this.convocatoriasBean != null
+                && this.convocatoriasBean.getConvocatoriaDTO() != null) {
+            this.idConvocatoria = this.convocatoriasBean.getConvocatoriaDTO().getIdConvocatoria();
+        }
+        if (this.idConvocatoria == null || Boolean.TRUE.equals(this.convocatoriasBean.isModoConsulta())) {
+            return false;
+        }
+        return this.perfilPermiteSubirNotificacionConcesion() && !this.isEnvioConcesionRealizado();
+    }
+
+    /** VMM 01/12/26 MD-3320: perfiles que pueden subir o sustituir la Notificacion */
+    private boolean perfilPermiteSubirNotificacionConcesion() {
+        if (Boolean.TRUE.equals(this.infoUsuarioBean.getRolAdministrador())
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolSuperAdministrador())) {
+            return true;
+        }
+        if (!Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestor())
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolGestorExterno())
+                || Boolean.TRUE.equals(this.infoUsuarioBean.getRolAuditor())) {
+            return false;
+        }
+        // gestor excepcional (de concesion o de JCT): solo descarga
+        ConvocatoriaDTO convocatoria = this.convocatoriasBean.getConvocatoriaDTO();
+        return convocatoria == null
+                || (!convocatoria.isEsGestorConcesion() && !convocatoria.isEsGestorJCT());
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: hay algun envio (padre o hijo, sin baja) del tramite Concesion (413) en la
+     * convocatoria. Una consulta por peticion; si falla se considera enviado para no dejar sustituir.
+     */
+    public boolean isEnvioConcesionRealizado() {
+        if (this.idConvocatoria == null) {
+            return false;
+        }
+        if (!this.idConvocatoria.equals(this.idConvocatoriaEnvioConcesionConsultada)) {
+            this.idConvocatoriaEnvioConcesionConsultada = this.idConvocatoria;
+            try {
+                this.envioConcesionRealizado = this.documentoPtfrService
+                        .existeEnvioConcesionConvocatoria(this.idConvocatoria);
+            } catch (ServiceException e) {
+                log.error("MD-3320 error consultando los envios de Concesion de la convocatoria "
+                        + this.idConvocatoria, e);
+                this.envioConcesionRealizado = Boolean.TRUE;
+            }
+        }
+        return Boolean.TRUE.equals(this.envioConcesionRealizado);
+    }
+
+    /** VMM 01/12/26 MD-3320: abre el dialogo de subida de la Notificacion */
+    public void subirNotificacionConcesionDialog() {
+        this.archivoNotificacionConcesion = null;
+        this.mostrarMensajeElegirFichero = Boolean.FALSE;
+        if (!this.habilitarSubirNotificacionConcesion()) {
+            this.mostrarMotivoNoSubirNotificacionConcesion();
+            return;
+        }
+        PrimefacesUtils.mostrarPopupPF("dialogSubirNotificacionConcesion");
+    }
+
+    /** VMM 01/12/26 MD-3320: cierra el dialogo de subida de la Notificacion */
+    public void cerrarSubirNotificacionConcesionDialog() {
+        this.archivoNotificacionConcesion = null;
+        this.mostrarMensajeElegirFichero = Boolean.FALSE;
+        PrimefacesUtils.ocultarPopupPF("dialogSubirNotificacionConcesion");
+    }
+
+    /** VMM 01/12/26 MD-3320: mensaje de por que no se puede subir la Notificacion */
+    private void mostrarMotivoNoSubirNotificacionConcesion() {
+        if (this.isEnvioConcesionRealizado()) {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.concesion.notificacion.enviada");
+        } else {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.concesion.notificacion.perfil");
+        }
+    }
+
+    /** VMM 01/12/26 MD-3320: guarda la Notificacion (tipo 307) */
+    public void cargarFicheroNotificacionConcesion() {
+        this.guardarDocumentoComunConcesion(this.archivoNotificacionConcesion,
+                Constantes.TipoDocumento.NOTIFICACION_CONCESION, "dialogSubirNotificacionConcesion");
+    }
+
+    // ---- MD-3320 punto 4: Resolucion definitiva firmada (tipo 304). No va a Portafirmas: se adjunta a la
+    // notificacion en NOTE. Mismas reglas de perfiles y disponibilidad que la Notificacion.
+
+    /** VMM 01/12/26 MD-3320: mismas reglas que la Notificacion */
+    public boolean habilitarSubirResolucionFirmadaConcesion() {
+        return this.habilitarSubirNotificacionConcesion();
+    }
+
+    /** VMM 01/12/26 MD-3320: abre el dialogo de subida de la Resolucion definitiva firmada */
+    public void subirResolucionFirmadaConcesionDialog() {
+        this.archivoResolucionFirmadaConcesion = null;
+        this.mostrarMensajeElegirFichero = Boolean.FALSE;
+        if (!this.habilitarSubirResolucionFirmadaConcesion()) {
+            this.mostrarMotivoNoSubirNotificacionConcesion();
+            return;
+        }
+        PrimefacesUtils.mostrarPopupPF("dialogSubirResolucionFirmadaConcesion");
+    }
+
+    /** VMM 01/12/26 MD-3320: cierra el dialogo de subida de la Resolucion definitiva firmada */
+    public void cerrarSubirResolucionFirmadaConcesionDialog() {
+        this.archivoResolucionFirmadaConcesion = null;
+        this.mostrarMensajeElegirFichero = Boolean.FALSE;
+        PrimefacesUtils.ocultarPopupPF("dialogSubirResolucionFirmadaConcesion");
+    }
+
+    /** VMM 01/12/26 MD-3320: guarda la Resolucion definitiva firmada (tipo 304) */
+    public void cargarFicheroResolucionFirmadaConcesion() {
+        this.guardarDocumentoComunConcesion(this.archivoResolucionFirmadaConcesion,
+                Constantes.TipoDocumento.RESOLUCION_DEFINITIVA, "dialogSubirResolucionFirmadaConcesion");
+    }
+
+    /** VMM 01/12/26 MD-3320: descarga disponible para todos los perfiles si existe el documento */
+    public boolean habilitarDescargarResolucionFirmadaConcesion() {
+        ExpedienteDocDTO documento = this.getDocumentoComunConcesion(Constantes.TipoDocumento.RESOLUCION_DEFINITIVA);
+        return documento != null && documento.getCdFica() != null;
+    }
+
+    /** VMM 01/12/26 MD-3320: descarga la Resolucion definitiva firmada */
+    public void descargarResolucionFirmadaConcesion() {
+        this.descargarDocumentoResolucion(
+                this.getDocumentoComunConcesion(Constantes.TipoDocumento.RESOLUCION_DEFINITIVA));
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: sube a FICA una sola vez el PDF del tipo indicado (Notificacion 307 o Resolucion
+     * definitiva firmada 304, tramite Concesion 413) y lo asocia (mismo CD_FICA) a todos los expedientes de
+     * los listados Concedidos y Denegados. Si ya existia se sustituye. Valida perfil y envios en el bean.
+     */
+    private void guardarDocumentoComunConcesion(UploadedFile archivo, Integer nmTipoDocumento,
+            String dialogo) {
+        if (!this.habilitarSubirNotificacionConcesion()) {
+            this.mostrarMotivoNoSubirNotificacionConcesion();
+            return;
+        }
+        if (archivo == null || archivo.getFileName() == null || archivo.getFileName().isEmpty()) {
+            this.mostrarMensajeElegirFichero = Boolean.TRUE;
+            PrimefacesUtils.mostrarPopupPF(dialogo);
+            return;
+        }
+        if (!"pdf".equalsIgnoreCase(FilenameUtils.getExtension(archivo.getFileName()))
+                || archivo.getSize() == 0) {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.concesion.notificacion.pdf");
+            PrimefacesUtils.mostrarPopupPF(dialogo);
+            return;
+        }
+        try {
+            List<ResolucionConcesionDTO> expedientes = new ArrayList<>(this.listadoOrdenConcesionConcedidos());
+            expedientes.addAll(this.listadoOrdenConcesionDenegados());
+            if (expedientes.isEmpty()) {
+                AtlasMessageUtils.addErrorMessageFromBundle("resolucion.concesion.notificacion.sin.expedientes");
+                return;
+            }
+            byte[] contenido;
+            try (InputStream entrada = archivo.getInputstream()) {
+                contenido = IOUtils.toByteArray(entrada);
+            }
+            if (contenido.length == 0) {
+                AtlasMessageUtils.addErrorMessageFromBundle("resolucion.concesion.notificacion.pdf");
+                PrimefacesUtils.mostrarPopupPF(dialogo);
+                return;
+            }
+            Integer idTipoDocumento = this.utilConstantes.getGlobalCatalogosValores().get(nmTipoDocumento);
+            Integer idTramite = this.utilConstantes.getGlobalCatalogosValores()
+                    .get(Constantes.Tramite.CONCESION);
+            if (idTipoDocumento == null || idTramite == null) {
+                throw new ServiceException(Constantes.Error.ERROR_VALORES_ENT);
+            }
+            CatalogosValoresDTO tipoDocumentoDTO = this.catalogosValoresService.buscarId(idTipoDocumento);
+            CatalogosValoresDTO tramiteDTO = this.catalogosValoresService.buscarId(idTramite);
+            CatalogosValoresDTO estadoDTO = this.catalogosValoresService.buscarId(this.utilConstantes
+                    .getGlobalCatalogosValores().get(Constantes.EstadoDocumento.REVISION_OK));
+            String usuario = UserUtils.getUserName().toUpperCase();
+
+            FicaMetadatos metadatos = new FicaMetadatos();
+            metadatos.setNombreFichero(archivo.getFileName());
+            metadatos.setFechaFichero(new Date());
+            metadatos.setExtension(Constantes.Extensiones.PDF);
+            metadatos.setUsuario(usuario);
+            metadatos.setEncriptar(false);
+
+            // subida fisica unica a FICA; el documento se asocia al primer expediente
+            ExpedienteDocDTO docFica = new ExpedienteDocDTO();
+            docFica.setExpedienteDTO(this.expedienteService.buscarIdSimple(
+                    expedientes.get(0).getIdExpediente(), Boolean.FALSE));
+            docFica.setTipoDocumentoDTO(tipoDocumentoDTO);
+            docFica.setTramiteDTO(tramiteDTO);
+            docFica.setEstadoDTO(estadoDTO);
+            docFica.setFicaMetadatos(metadatos);
+            docFica.setContenidoFichero(contenido);
+            docFica = this.expedienteDocService.subirDocumentoFica(docFica);
+            Integer cdFica = docFica.getCdFica();
+
+            for (ResolucionConcesionDTO elemento : expedientes) {
+                Integer idExpediente = elemento.getIdExpediente();
+                // si ya tenia el documento se reutiliza la fila (sustitucion)
+                ExpedienteDocDTO documento = this.getDocumentoResolucionProvisional(idExpediente,
+                        idTipoDocumento, idTramite);
+                if (documento == null) {
+                    documento = new ExpedienteDocDTO();
+                }
+                documento.setExpedienteDTO(this.expedienteService.buscarIdSimple(idExpediente, Boolean.FALSE));
+                documento.setTipoDocumentoDTO(tipoDocumentoDTO);
+                documento.setTramiteDTO(tramiteDTO);
+                documento.setEstadoDTO(estadoDTO);
+                documento.setFicaMetadatos(metadatos);
+                documento.setCdFica(cdFica);
+                this.expedienteDocService.guardarConHistorico(documento, usuario);
+            }
+            AtlasMessageUtils.addInfoMessageFromBundle(ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_OK);
+            this.archivoNotificacionConcesion = null;
+            this.archivoResolucionFirmadaConcesion = null;
+            this.mostrarMensajeElegirFichero = Boolean.FALSE;
+            PrimefacesUtils.ocultarPopupPF(dialogo);
+        } catch (ServiceException | IOException e) {
+            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Mensajes.DOCUMENTO_MENSAJE_SUBIDA_KO);
+            log.error("MD-3320 error subiendo el documento " + nmTipoDocumento + " de concesion: "
+                    + e.getMessage(), e);
+        }
+    }
+
+    /** VMM 01/12/26 MD-3320: la descarga esta disponible para todos los perfiles si existe la Notificacion */
+    public boolean habilitarDescargarNotificacionConcesion() {
+        ExpedienteDocDTO documento = this.getDocumentoComunConcesion(Constantes.TipoDocumento.NOTIFICACION_CONCESION);
+        return documento != null && documento.getCdFica() != null;
+    }
+
+    /** VMM 01/12/26 MD-3320: descarga la Notificacion de concesion */
+    public void descargarNotificacionConcesion() {
+        this.descargarDocumentoResolucion(
+                this.getDocumentoComunConcesion(Constantes.TipoDocumento.NOTIFICACION_CONCESION));
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: documento comun (tipo indicado, tramite Concesion 413) mas reciente de la
+     * convocatoria
+     */
+    private ExpedienteDocDTO getDocumentoComunConcesion(Integer nmTipoDocumento) {
+        Integer idTipoDocumento = this.utilConstantes.getGlobalCatalogosValores().get(nmTipoDocumento);
+        if (this.idConvocatoria == null || idTipoDocumento == null) {
+            return null;
+        }
+        try {
+            List<AtlasFilter> filtros = new ArrayList<>();
+            filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+            filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_COMPONENTE_TIPO_DOCUMENTO,
+                    idTipoDocumento, Operador.EQUALS));
+            filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_TRAMITE,
+                    this.utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION),
+                    Operador.EQUALS));
+            filtros.add(new AtlasFilter("expediente.solicitud.convocatoria.idConvocatoria",
+                    this.idConvocatoria, Operador.EQUALS));
+            filtros.add(new AtlasFilter("expediente.fcBajaFila", Operador.NULL));
+            List<AtlasSort> orden = new ArrayList<>();
+            orden.add(new AtlasSort(Constantes.Filtro.FILTRO_FECHA_ALTA, false));
+            List<ExpedienteDocDTO> documentos = this.expedienteDocService.buscar(0, 1, filtros, orden);
+            return documentos.isEmpty() ? null : documentos.get(0);
+        } catch (ServiceException e) {
+            log.error(e.getMessage(), e);
+            return null;
+        }
+    }
+
+    // =========================================================================
+    // VMM 01/12/26 MD-3320 punto 6: boton "Enviar a la cola de Portafirmas" (tramite Concesion 413)
+    // =========================================================================
+
+    /**
+     * VMM 01/12/26 MD-3320: habilitado si el perfil puede (Gestor asignado, Administrador, Superadministrador;
+     * no Auditor, Gestor externo ni gestores excepcionales), no es modo consulta, estan subidos los dos
+     * documentos, hay expedientes con concesion 262/263, no hay envios del 413 y la convocatoria no esta
+     * Resuelta (152).
+     */
+    public boolean habilitarEnviarColaPortafirmasConcesion() {
+        return this.habilitarSubirNotificacionConcesion() // perfil, modo consulta y sin envios 413
+                && !this.isConvocatoriaResuelta()
+                && this.documentosComunesConcesionSubidos()
+                && !this.listadoPendientesEnvioConcesion().isEmpty();
+    }
+
+    /** VMM 01/12/26 MD-3320: la convocatoria esta Resuelta (152) */
+    private boolean isConvocatoriaResuelta() {
+        ConvocatoriaDTO convocatoria = this.convocatoriasBean.getConvocatoriaDTO();
+        Integer idResuelta = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoConvocatoria.RESUELTA);
+        return convocatoria != null && convocatoria.getIdEstado() != null && idResuelta != null
+                && idResuelta.equals(convocatoria.getIdEstado().getIdValor());
+    }
+
+    /** VMM 01/12/26 MD-3320: estan subidas la Notificacion (307) y la Resolucion definitiva firmada (304) */
+    private boolean documentosComunesConcesionSubidos() {
+        return this.habilitarDescargarNotificacionConcesion() && this.habilitarDescargarResolucionFirmadaConcesion();
+    }
+
+    /** VMM 01/12/26 MD-3320: expedientes pendientes de envio: 253 con concesion 262 y 254 con concesion 263 */
+    private List<ResolucionConcesionDTO> listadoPendientesEnvioConcesion() {
+        List<ResolucionConcesionDTO> pendientes = new ArrayList<>(this.listadoOrdenConcesion(
+                Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO,
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO));
+        pendientes.addAll(this.listadoOrdenConcesion(
+                Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO,
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO));
+        return pendientes;
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: al pulsar el boton se comprueba que esten los dos documentos y se pide
+     * confirmacion.
+     */
+    public void confirmarEnviarColaPortafirmasConcesion() {
+        if (!this.documentosComunesConcesionSubidos()) {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.concesion.enviar.faltan.documentos");
+            return;
+        }
+        if (!this.habilitarEnviarColaPortafirmasConcesion()) {
+            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+            return;
+        }
+        PrimefacesUtils.mostrarPopupPF("confirmEnviarColaPortafirmasConcesion");
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: envia a la cola de Portafirmas en una unica transaccion (ver
+     * DocumentoPtfrService.enviarResolucionConcesionConjunta). Si falla no se graba nada.
+     */
+    public void enviarColaPortafirmasConcesion() {
+        PrimefacesUtils.ocultarPopupPF("confirmEnviarColaPortafirmasConcesion");
+        if (!this.documentosComunesConcesionSubidos()) {
+            AtlasMessageUtils.addErrorMessageFromBundle("resolucion.concesion.enviar.faltan.documentos");
+            return;
+        }
+        if (!this.habilitarEnviarColaPortafirmasConcesion()) {
+            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+            return;
+        }
+        List<String> listMensajesError = new ArrayList<>();
+        try {
+            ExpedienteDocDTO notificacion = this.getDocumentoComunConcesion(
+                    Constantes.TipoDocumento.NOTIFICACION_CONCESION);
+            FicaFichero fichero = this.ficaService.recuperar(notificacion.getCdFica());
+            int enviados = this.documentoPtfrService.enviarResolucionConcesionConjunta(this.idConvocatoria,
+                    fichero.getDatosFichero(), UserUtils.getUserName().toUpperCase(), listMensajesError);
+            AtlasMessageUtils.addInfoMessage("Se han enviado " + enviados + " expedientes a la cola de Portafirmas");
+        } catch (ServiceException e) {
+            log.error("MD-3320 error en el envio conjunto de concesion de la convocatoria "
+                    + this.idConvocatoria, e);
+            if (!listMensajesError.isEmpty()) {
+                // mismo mensaje que al resolver: que solapa de saii_administracion hay que corregir
+                AtlasMessageUtils.addErrorMessage("Debe ir al módulo de SAII_ADMINISTRACIÓN solapa: ");
+                Collections.sort(listMensajesError);
+                for (String mensaje : listMensajesError) {
+                    AtlasMessageUtils.addErrorMessage(mensaje);
+                }
+            } else if (Constantes.Error.CODIGO_EXCEPTION_PERSONALIZADA.equals(e.getKeyExcepcion())) {
+                AtlasMessageUtils.addErrorMessage(e.getMessage());
+            } else {
+                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+            }
+        } finally {
+            // se vuelve a consultar si hay envios del 413 al pintar
+            this.idConvocatoriaEnvioConcesionConsultada = null;
+        }
+    }
+
     /**
      * Abre el diálogo de subida de la resolución individual de exclusión.
      */
@@ -1627,6 +2026,53 @@ public class ResolucionConvBean {
     }
 
     /**
+     * VMM 01/12/26 MD-3320: listado "Orden de concesion - Concedidos" (pantalla y Excel). Expedientes en
+     * estado 253 (Propuesta resolucion concedido definitivo) cuyo estado de concesion es 262 (pendiente
+     * orden concesion concedido, pendientes de enviar) o 223 (concedido definitivo, ya enviados).
+     * Es de solo consulta, por eso no depende del perfil.
+     */
+    private List<ResolucionConcesionDTO> listadoOrdenConcesionConcedidos() {
+        return this.listadoOrdenConcesion(
+                Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO, // 253
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO, // 262
+                Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO); // 223
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: listado "Orden de concesion - Denegados" (pantalla y Excel). Expedientes en
+     * estado 254 (Propuesta resolucion denegado definitivo) cuyo estado de concesion es 263 (pendiente
+     * orden concesion denegado) o 222 (denegado definitivo). Mismo criterio y perfiles que el de concedidos.
+     */
+    private List<ResolucionConcesionDTO> listadoOrdenConcesionDenegados() {
+        return this.listadoOrdenConcesion(
+                Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO, // 254
+                Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO, // 263
+                Constantes.EstadoExpediente.DENEGADO_DEFINITIVO); // 222
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: expedientes de la convocatoria en el estado indicado cuyo estado de concesion
+     * es alguno de los indicados (constantes NM, se traducen a ID con el catalogo).
+     */
+    private List<ResolucionConcesionDTO> listadoOrdenConcesion(Integer estadoExpediente,
+            Integer... estadosConcesion) {
+        Map<Integer, Integer> catalogo = this.utilConstantes.getGlobalCatalogosValores();
+        Integer idEstado = catalogo.get(estadoExpediente);
+        List<Integer> idsEstadoConcesion = new ArrayList<>();
+        for (Integer constante : estadosConcesion) {
+            Integer idValor = catalogo.get(constante);
+            if (idValor != null) {
+                idsEstadoConcesion.add(idValor);
+            }
+        }
+        if (this.idConvocatoria == null || idEstado == null || idsEstadoConcesion.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return this.expedienteDAO.listaResolucionConcesion(this.idConvocatoria,
+                Collections.singletonList(idEstado), idsEstadoConcesion);
+    }
+
+    /**
      * Asocia el PDF exclusivamente a los expedientes pendientes de concesión.
      */
     private void guardarFicheroResolucionConcesion(UploadedFile archivo) {
@@ -2000,10 +2446,9 @@ public class ResolucionConvBean {
 
         try (ByteArrayOutputStream salida = new ByteArrayOutputStream();
                 HSSFWorkbook libro = new HSSFWorkbook()) {
-            List<ResolucionConcesionDTO> expedientes = this.expedienteDAO
-                    .listaResolucionConcesion(this.idConvocatoria, this.estadosVisiblesResolucionConcesion());
-
-            this.crearHojaResolucionConcesion(libro, expedientes);
+            // VMM 01/12/26 MD-3320: una hoja por listado de pantalla (concedidos y denegados)
+            this.crearHojaResolucionConcesion(libro, "Concedidos", this.listadoOrdenConcesionConcedidos());
+            this.crearHojaResolucionConcesion(libro, "Denegados", this.listadoOrdenConcesionDenegados());
             libro.write(salida);
             UtilesWeb.openFile(salida.toByteArray(), Constantes.Extensiones.XLS,
                     "Resolucion_concesion");
@@ -2020,11 +2465,12 @@ public class ResolucionConvBean {
      * @param libro libro Excel
      * @param expedientes expedientes que se incluirán
      */
-    private void crearHojaResolucionConcesion(HSSFWorkbook libro,
+    private void crearHojaResolucionConcesion(HSSFWorkbook libro, String nombreHoja,
             List<ResolucionConcesionDTO> expedientes) {
-        HSSFSheet hoja = libro.createSheet("Resolución de concesión");
+        HSSFSheet hoja = libro.createSheet(nombreHoja); // VMM 01/12/26 MD-3320: hoja por listado
         String[] cabeceras = { "Línea", "Nombre o razón social de la empresa",
-                "Número de expediente", "Estado del expediente", "NIF" };
+                "Número de expediente", "Estado del expediente", "NIF",
+                "Estado de concesión" }; // VMM 01/12/26 MD-3320
         HSSFRow cabecera = hoja.createRow(0);
         for (int columna = 0; columna < cabeceras.length; columna++) {
             cabecera.createCell(columna).setCellValue(cabeceras[columna]);
@@ -2038,6 +2484,7 @@ public class ResolucionConvBean {
             fila.createCell(2).setCellValue(this.valorExcel(expediente.getNumeroExpediente()));
             fila.createCell(3).setCellValue(this.valorExcel(expediente.getEstadoExpediente()));
             fila.createCell(4).setCellValue(this.valorExcel(expediente.getNif()));
+            fila.createCell(5).setCellValue(this.valorExcel(expediente.getEstadoConcesion())); // VMM 01/12/26 MD-3320
         }
 
         for (int columna = 0; columna < cabeceras.length; columna++) {
@@ -3057,13 +3504,32 @@ public class ResolucionConvBean {
      */
     public AtlasListAndCount<ResolucionConcesionDTO> obtenerExpedientesResolucionConcesion(
             final int index, final int pageSize, Object orderBean, Object filtros) {
-        AtlasListAndCount<ResolucionConcesionDTO> resultado = new AtlasListAndCount<>();
         List<ResolucionConcesionDTO> listado = new ArrayList<>();
 
         if (this.idConvocatoria != null) {
-            listado = this.expedienteDAO.listaResolucionConcesion(this.idConvocatoria, this.estadosVisiblesResolucionConcesion());
+            // VMM 01/12/26 MD-3320: listado "Orden de concesion - Concedidos"
+            listado = this.listadoOrdenConcesionConcedidos();
         }
+        return this.paginarResolucionConcesion(listado, index, pageSize);
+    }
 
+    /**
+     * VMM 01/12/26 MD-3320: listado "Orden de concesion - Denegados" de la subpestana Resolucion de
+     * concesion (solo consulta).
+     */
+    public AtlasListAndCount<ResolucionConcesionDTO> obtenerExpedientesResolucionConcesionDenegados(
+            final int index, final int pageSize, Object orderBean, Object filtros) {
+        List<ResolucionConcesionDTO> listado = new ArrayList<>();
+        if (this.idConvocatoria != null) {
+            listado = this.listadoOrdenConcesionDenegados();
+        }
+        return this.paginarResolucionConcesion(listado, index, pageSize);
+    }
+
+    /** VMM 01/12/26 MD-3320: pagina en memoria los listados de la resolucion de concesion */
+    private AtlasListAndCount<ResolucionConcesionDTO> paginarResolucionConcesion(
+            List<ResolucionConcesionDTO> listado, final int index, final int pageSize) {
+        AtlasListAndCount<ResolucionConcesionDTO> resultado = new AtlasListAndCount<>();
         resultado.setTotal(listado.size());
         if (pageSize < 0) {
             resultado.setResultados(listado);
@@ -3798,10 +4264,35 @@ public class ResolucionConvBean {
 
             List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
                     .listaPropuestaResolucionComite(this.idConvocatoria, estadosComite);
+            
+            // 0. PRE-VALIDACIÓN: Comprobamos que todos los expedientes que requieren impreso de aceptación
+            // tengan su impreso correctamente configurado ANTES de encolar ningún envío en Portafirmas
+            if (Boolean.TRUE.equals(this.convocatoriaDTO.getItAceptaProv())) {
+                Integer idPendConcedido = this.utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL); // 256
+                List<Integer> tipoImpresoAceptacion = Collections.singletonList(
+                        this.utilConstantes.getGlobalCatalogosValores()
+                                .get(Constantes.TipoImpreso.FORMULARIO_ACEPTACION_AYUDA));
+
+                for (PropuestaResolucionDTO elemento : expedientes) {
+                    ExpedienteDTO expCheck = this.expedienteService
+                            .buscarIdSimple(elemento.getIdExpediente(), Boolean.FALSE);
+                    if (expCheck != null && expCheck.getEstadoComiteDTO() != null
+                            && Objects.equals(idPendConcedido, expCheck.getEstadoComiteDTO().getIdValor())
+                            && expCheck.getConvocatoriaActDTO() != null) {
+                        ImpresoDTO impresoAcept = this.impresoService.buscarPorConvActor(
+                                this.idConvocatoria,
+                                expCheck.getConvocatoriaActDTO().getIdActor(),
+                                tipoImpresoAceptacion);
+                        this.expedienteService.validarEstructuraImpreso(impresoAcept);
+                    }
+                }
+            }
 
             int insertados = 0;
-            Integer idDocPtfrPadre = null; // Guardará el ID real del primer registro de la tabla
+            Integer idDocPtfrPadre = null;
             boolean error = false;
+            String mensajeErrorEspecifico = null;
 
             for (PropuestaResolucionDTO elemento : expedientes) {
                 Integer idExpediente = elemento.getIdExpediente();
@@ -3816,9 +4307,51 @@ public class ResolucionConvBean {
                         continue;
                     }
 
+                    // 1. PRIMERO: Validamos/creamos el impreso de aceptación y preparamos el cambio de estado
+                    // (si el impreso no tiene bloques o el bloque de documentos está vacío, lanza ServiceException ANTES de encolar en PTFR)
+                    ExpedienteDTO expActualizar = this.expedienteService.buscarIdSimple(idExpediente, Boolean.TRUE);
+                    CatalogosValoresDTO nuevoEstadoDTO = null;
+
+                    if (expActualizar != null && expActualizar.getEstadoComiteDTO() != null) {
+                        Integer idEstadoComiteActual = expActualizar.getEstadoComiteDTO().getIdValor();
+
+                        Integer idPendConcedido = this.utilConstantes.getGlobalCatalogosValores()
+                                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL); // 256
+                        Integer idPendDesestimado = this.utilConstantes.getGlobalCatalogosValores()
+                                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL); // 257
+                        Integer idPendReserva = this.utilConstantes.getGlobalCatalogosValores()
+                                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL); // 258
+                        Integer idPendSuspenso = this.utilConstantes.getGlobalCatalogosValores()
+                                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL); // 1990
+
+                        Integer constanteNuevoEstado = null;
+                        if (Objects.equals(idPendConcedido, idEstadoComiteActual)) {
+                            constanteNuevoEstado = Constantes.EstadoExpediente.APROBADO_PROVISIONAL; // 219
+
+                            if (Boolean.TRUE.equals(this.convocatoriaDTO.getItAceptaProv())) {
+                                ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService
+                                        .buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
+                                SolicitudDTO solicitudDTO = this.solicitudService
+                                        .buscarPorExpediente(expActualizar.getIdExpediente());
+                                if (convocatoriaActDTO != null) {
+                                    this.expedienteService.crearImpresosAceptacionExpdteProv(
+                                            solicitudDTO, convocatoriaActDTO, expActualizar);
+                                }
+                            }
+                        } else if (Objects.equals(idPendDesestimado, idEstadoComiteActual)
+                                || Objects.equals(idPendReserva, idEstadoComiteActual)
+                                || Objects.equals(idPendSuspenso, idEstadoComiteActual)) {
+                            constanteNuevoEstado = Constantes.EstadoExpediente.DENEGADO_PROVISIONAL; // 218
+                        }
+
+                        if (constanteNuevoEstado != null) {
+                            Integer idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores().get(constanteNuevoEstado);
+                            nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
+                        }
+                    }
+
+                    // 2. SEGUNDO: Encolamos en Portafirmas una vez validado el impreso
                     FicaFichero fichero = this.ficaService.recuperar(documento.getCdFica());
-                    
-                    // 1. Guardar envío en documento PTFR (vuelve a devolver true/false)
                     Boolean insertadoCorrectamente = this.documentoPtfrService.guardarEnvioEnDcoumentoPTFR(
                             this.convocatoriaDTO,
                             this.expedienteService.buscarIdSimple(idExpediente, Boolean.FALSE),
@@ -3829,108 +4362,68 @@ public class ResolucionConvBean {
                     );
 
                     if (Boolean.TRUE.equals(insertadoCorrectamente)) {
-                        // 2. Corregimos el filtro usando la propiedad directa sin el prefijo de anidamiento
                         List<AtlasFilter> filtrosPtfr = new ArrayList<>();
                         filtrosPtfr.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
-                        
-                        // Cambiado a la propiedad plana de la entidad para solucionar el IllegalArgumentException
                         filtrosPtfr.add(new AtlasFilter("idExpediente", idExpediente, Operador.EQUALS));
                         filtrosPtfr.add(new AtlasFilter("tramite.idValor", idTramiteProv, Operador.EQUALS));
-                        
+
                         List<AtlasSort> ordenPtfr = new ArrayList<>();
-                        ordenPtfr.add(new AtlasSort("idDocumentoPtfr", false)); // El último insertado primero
-                        
+                        ordenPtfr.add(new AtlasSort("idDocumentoPtfr", false));
+
                         List<DocumentoPtfrDTO> listaPtfr = this.documentoPtfrService.buscar(0, 1, filtrosPtfr, ordenPtfr);
-                        
                         if (listaPtfr != null && !listaPtfr.isEmpty()) {
                             DocumentoPtfrDTO registroCreado = listaPtfr.get(0);
-                            
                             if (idDocPtfrPadre == null) {
-                                // Es el primer registro procesado con éxito: su padre es 0
                                 idDocPtfrPadre = registroCreado.getIdDocumentoPtfr();
                                 registroCreado.setIdDocPtfrPadre(0);
-                                this.documentoPtfrService.guardar(registroCreado); 
+                                this.documentoPtfrService.guardar(registroCreado);
                             } else {
-                                // Es un hijo: le asociamos el ID del primero
                                 registroCreado.setIdDocPtfrPadre(idDocPtfrPadre);
                                 this.documentoPtfrService.guardar(registroCreado);
                             }
-
-                            // -----------------------------------------------------------------
-                            // VINCULAR EL ID_DOCUMENTO_PTFR EN EL EXPEDIENTE_DOC CORRESPONDIENTE
-                            // -----------------------------------------------------------------
                             documento.setIdDocumentoPtfr(registroCreado.getIdDocumentoPtfr());
                         }
 
-                        // Actualizamos el estado y guardamos el idDocumentoPtfr en saii_expediente_doc
                         documento.setEstadoDTO(this.catalogosValoresService.buscarId(
                                 this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.ENVIO_COLA_NOTIFICACIONES)));
                         this.expedienteDocService.guardarConHistorico(documento, UserUtils.getUserName().toUpperCase());
 
-                        // -----------------------------------------------------------------
-                        // NO ACTUALIZAMOS ESTADO, SÓLO CREAMOS EL IMPRESO DE ACEPTACIÓN
-                        // -----------------------------------------------------------------
-                        ExpedienteDTO expActualizar = this.expedienteService.buscarIdSimple(idExpediente, Boolean.TRUE);
-                        if (expActualizar != null && expActualizar.getEstadoComiteDTO() != null) {
-                            Integer idEstadoComiteActual = expActualizar.getEstadoComiteDTO().getIdValor();
-//
-                            Integer idPendConcedido = this.utilConstantes.getGlobalCatalogosValores()
-                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL); // 256
-//                            Integer idPendDesestimado = this.utilConstantes.getGlobalCatalogosValores()
-//                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL); // 257
-//                            Integer idPendReserva = this.utilConstantes.getGlobalCatalogosValores()
-//                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL); // 258
-//                            Integer idPendSuspenso = this.utilConstantes.getGlobalCatalogosValores()
-//                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL); // 1990
-//
-//                            Integer constanteNuevoEstado = null;
-                            if (Objects.equals(idPendConcedido, idEstadoComiteActual)) {
-//                                constanteNuevoEstado = Constantes.EstadoExpediente.APROBADO_PROVISIONAL; // 219
-                                
-                                ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService.buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
-                                
-                                 SolicitudDTO solicitudDTO = this.solicitudService.buscarPorExpediente(expActualizar.getIdExpediente());
-                                
-                                if (convocatoriaActDTO != null) {   
-                                    this.expedienteService.crearImpresosAceptacionExpdteProv(solicitudDTO, convocatoriaActDTO, expActualizar);
-                                }
-                                
-                            } // else if (Objects.equals(idPendDesestimado, idEstadoComiteActual)
-//                                    || Objects.equals(idPendReserva, idEstadoComiteActual)
-//                                    || Objects.equals(idPendSuspenso, idEstadoComiteActual)) {
-//                                constanteNuevoEstado = Constantes.EstadoExpediente.DENEGADO_PROVISIONAL; // 218
-//                            }
-//
-//                            if (constanteNuevoEstado != null) {
-//                                Integer idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores().get(constanteNuevoEstado);
-//                                CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
-//                                
-//                                expActualizar.setEstadoDTO(nuevoEstadoDTO);
-//                                expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
-//                                this.expedienteService.guardar(expActualizar);
-//                            }
+                        if (nuevoEstadoDTO != null) {
+                            expActualizar = this.expedienteService.buscarIdSimple(idExpediente, Boolean.FALSE);
+                            expActualizar.setEstadoDTO(nuevoEstadoDTO);
+                            expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
+                            this.expedienteService.guardar(expActualizar);
                         }
 
-                        
                         insertados++;
-
-
                     }
 
                 } catch (ServiceException e) {
                     log.error("Error al enviar a portafirmas el expediente " + idExpediente, e);
                     error = true;
+                    if (StringUtils.isNotBlank(e.getMessage())) {
+                        mensajeErrorEspecifico = e.getMessage();
+                    }
                 }
             }
 
             if (insertados > 0 && !error) {
                 AtlasMessageUtils.addInfoMessageFromBundle(ConstantesWeb.Mensajes.ENVIO_COLA_PORTAFIRMAS_CORRECTO);
             } else if (error) {
-                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+                if (mensajeErrorEspecifico != null) {
+                    AtlasMessageUtils.addErrorMessage(mensajeErrorEspecifico);
+                } else {
+                    AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+                }
             }
+
         } catch (Exception e) {
             log.error("Error general en el envío en bloque a Portafirmas corporativo", e);
-            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+            if (e.getMessage() != null && !e.getMessage().trim().isEmpty()) {
+                AtlasMessageUtils.addErrorMessage(e.getMessage());
+            } else {
+                AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+            }
         }
     }
 
@@ -4184,6 +4677,9 @@ public class ResolucionConvBean {
     // =========================================================================
     // 4. ENVÍO A PORTAFIRMAS Y ACTUALIZACIÓN A ESTADO 246
     // =========================================================================
+    // =========================================================================
+    // 4. ENVÍO A PORTAFIRMAS Y ACTUALIZACIÓN DE ESTADOS DEFINITIVOS
+    // =========================================================================
     public void enviarPropuestaDefPortafirmas(Integer idConvocatoriaParam) {
         try {
             if (this.idConvocatoria == null && idConvocatoriaParam != null) {
@@ -4204,9 +4700,36 @@ public class ResolucionConvBean {
             List<PropuestaResolucionDTO> expedientes = this.expedienteDAO
                     .listaPropuestaResolucion(this.idConvocatoria, estadosPendientes);
 
+            // 0. PRE-VALIDACIÓN: Comprobamos que todos los expedientes que requieren impreso de aceptación
+            // tengan su impreso correctamente configurado ANTES de encolar ningún envío en Portafirmas
+            if (Boolean.FALSE.equals(this.convocatoriaDTO.getItAceptaProv())
+                    || this.convocatoriaDTO.getItAceptaProv() == null) {
+                Integer idPropConcedidoDef = this.utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 260
+                List<Integer> tipoImpresoAceptacion = Collections.singletonList(
+                        this.utilConstantes.getGlobalCatalogosValores()
+                                .get(Constantes.TipoImpreso.FORMULARIO_ACEPTACION_AYUDA));
+
+                for (PropuestaResolucionDTO elemento : expedientes) {
+                    ExpedienteDTO expCheck = this.expedienteService
+                            .buscarIdSimple(elemento.getIdExpediente(), Boolean.FALSE);
+                    if (expCheck != null && expCheck.getEstadoDTO() != null
+                            && Objects.equals(idPropConcedidoDef, expCheck.getEstadoDTO().getIdValor())
+                            && expCheck.getConvocatoriaActDTO() != null) {
+                        ImpresoDTO impresoAcept = this.impresoService.buscarPorConvActor(
+                                this.idConvocatoria,
+                                expCheck.getConvocatoriaActDTO().getIdActor(),
+                                tipoImpresoAceptacion);
+                        this.expedienteService.validarEstructuraImpreso(impresoAcept);
+                    }
+                }
+            }
+            
             int insertados = 0;
             Integer idDocPtfrPadre = null;
             boolean error = false;
+            String mensajeErrorEspecifico = null;
+
             for (PropuestaResolucionDTO elemento : expedientes) {
                 Integer idExpediente = elemento.getIdExpediente();
                 try {
@@ -4220,6 +4743,52 @@ public class ResolucionConvBean {
                         error = true;
                         continue;
                     }
+
+                    // 1. PRIMERO: Validamos/creamos el impreso de aceptación y preparamos el cambio de estado
+                    // (si el impreso no tiene bloques o el bloque de documentos está vacío, lanza ServiceException ANTES de encolar en PTFR)
+                    ExpedienteDTO expActualizar = this.expedienteService
+                            .buscarIdSimple(idExpediente, Boolean.TRUE);
+                    CatalogosValoresDTO nuevoEstadoDTO = null;
+
+                    if (expActualizar != null && expActualizar.getEstadoDTO() != null) {
+                        Integer idEstadoActual = expActualizar.getEstadoDTO().getIdValor();
+                        Integer idPropConcedidoDef = this.utilConstantes
+                                .getGlobalCatalogosValores()
+                                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 260
+                        Integer idPropDenegadoDef = this.utilConstantes
+                                .getGlobalCatalogosValores()
+                                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 261
+                        Integer idNuevoEstado = null;
+
+                        if (idPropConcedidoDef != null
+                                && idPropConcedidoDef.equals(idEstadoActual)) {
+                            idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores()
+                                    .get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 253
+
+                            // Creamos/validamos el impreso sólo si pasa al estado 253 y el IT_ACEPTA_PROV = N
+                            if (Boolean.FALSE.equals(this.convocatoriaDTO.getItAceptaProv())
+                                    || this.convocatoriaDTO.getItAceptaProv() == null) {
+                                ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService
+                                        .buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
+                                SolicitudDTO solicitudDTO = this.solicitudService
+                                        .buscarPorExpediente(expActualizar.getIdExpediente());
+                                if (convocatoriaActDTO != null) {
+                                    this.expedienteService.crearImpresosAceptacionExpdteDef(
+                                            solicitudDTO, convocatoriaActDTO, expActualizar);
+                                }
+                            }
+                        } else if (idPropDenegadoDef != null
+                                && idPropDenegadoDef.equals(idEstadoActual)) {
+                            idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores()
+                                    .get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 254
+                        }
+
+                        if (idNuevoEstado != null) {
+                            nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
+                        }
+                    }
+
+                    // 2. SEGUNDO: Encolamos en Portafirmas una vez validado el impreso
                     FicaFichero fichero = this.ficaService.recuperar(documento.getCdFica());
                     Boolean insertadoCorrectamente = this.documentoPtfrService
                             .guardarEnvioEnDcoumentoPTFR(this.convocatoriaDTO,
@@ -4227,6 +4796,7 @@ public class ResolucionConvBean {
                                             Boolean.FALSE),
                                     idExpediente, idTramiteDef, fichero.getDatosFichero(), null,
                                     null, null);
+
                     if (Boolean.TRUE.equals(insertadoCorrectamente)) {
                         List<AtlasFilter> filtrosPtfr = new ArrayList<>();
                         filtrosPtfr.add(
@@ -4259,68 +4829,49 @@ public class ResolucionConvBean {
                                         Constantes.EstadoDocumento.ENVIO_COLA_NOTIFICACIONES)));
                         this.expedienteDocService.guardarConHistorico(documento,
                                 UserUtils.getUserName().toUpperCase());
-                        // Actualización de estados del expediente (260 -> 253,
-                        // 261 -> 254)
-                        ExpedienteDTO expActualizar = this.expedienteService
-                                .buscarIdSimple(idExpediente, Boolean.TRUE);
-                        if (expActualizar != null && expActualizar.getEstadoDTO() != null) {
-                            Integer idEstadoActual = expActualizar.getEstadoDTO().getIdValor();
-                            Integer idPropConcedidoDef = this.utilConstantes
-                                    .getGlobalCatalogosValores()
-                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 260
-                            Integer idPropDenegadoDef = this.utilConstantes
-                                    .getGlobalCatalogosValores()
-                                    .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 261
-                            Integer idNuevoEstado = null;
-                            if (idPropConcedidoDef != null
-                                    && idPropConcedidoDef.equals(idEstadoActual)) {
-                                idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores()
-                                        .get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 253
-                                
-                                // creamos el impreso sólo si pasa al estado 253 y el IT_ACEPTA_PROV = N
-                                if (Boolean.FALSE.equals(this.convocatoriaDTO.getItAceptaProv()) || this.convocatoriaDTO.getItAceptaProv() == null) {
-                                    ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService.buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
-                                    SolicitudDTO solicitudDTO = this.solicitudService.buscarPorExpediente(expActualizar.getIdExpediente());
-                                    if (convocatoriaActDTO != null) {   
-                                        this.expedienteService.crearImpresosAceptacionExpdteDef(solicitudDTO, convocatoriaActDTO, expActualizar);
-                                    }
-                                }
-                                
-                            } else if (idPropDenegadoDef != null
-                                    && idPropDenegadoDef.equals(idEstadoActual)) {
-                                idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores()
-                                        .get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 254
-                            }
-                            if (idNuevoEstado != null) {
-                                CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService
-                                        .buscarId(idNuevoEstado);
-                                if (nuevoEstadoDTO != null) {
-                                    expActualizar.setEstadoDTO(nuevoEstadoDTO);
-//                                    expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
-                                    this.expedienteService.guardar(expActualizar);
-                                }
-                            }
+
+                        // Actualización de estado del expediente (260 -> 253, 261 -> 254)
+                        if (nuevoEstadoDTO != null) {
+                            expActualizar = this.expedienteService
+                                    .buscarIdSimple(idExpediente, Boolean.FALSE);
+                            expActualizar.setEstadoDTO(nuevoEstadoDTO);
+                            this.expedienteService.guardar(expActualizar);
                         }
+
                         insertados++;
                     }
                 } catch (ServiceException e) {
                     log.error("Error al enviar a portafirmas definitivo el expediente "
                             + idExpediente, e);
                     error = true;
+                    if (e.getMessage() != null && !e.getMessage().trim().isEmpty()) {
+                        mensajeErrorEspecifico = e.getMessage();
+                    }
                 }
             }
+
             if (insertados > 0 && !error) {
                 AtlasMessageUtils.addInfoMessageFromBundle(
                         ConstantesWeb.Mensajes.ENVIO_COLA_PORTAFIRMAS_CORRECTO);
             } else if (error) {
-                AtlasMessageUtils
-                        .addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+                if (mensajeErrorEspecifico != null) {
+                    AtlasMessageUtils.addErrorMessage(mensajeErrorEspecifico);
+                } else {
+                    AtlasMessageUtils
+                            .addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+                }
             }
         } catch (Exception e) {
             log.error("Error general en el envío definitivo a Portafirmas", e);
-            AtlasMessageUtils.addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+            if (e.getMessage() != null && !e.getMessage().trim().isEmpty()) {
+                AtlasMessageUtils.addErrorMessage(e.getMessage());
+            } else {
+                AtlasMessageUtils
+                        .addErrorMessageFromBundle(ConstantesWeb.Err.ERROR_ENVIAR_PORTAFIRMA);
+            }
         }
     }
+
 
     // =========================================================================
     // 5. MÉTODOS DE HABILITACIÓN / BLOQUEO DE BOTONES

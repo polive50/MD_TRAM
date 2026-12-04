@@ -904,7 +904,7 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
                         }
                         
                         // Actualiza los estados de los expedientes (padre e hijos) si es Resolución Provisional
-                        this.actualizarEstadosPropuestaProvisional(docPtfrDTO);
+//                        this.actualizarEstadosPropuestaProvisional(docPtfrDTO);
                         
                     } else {
                         AtlasMessageUtils.addErrorMessageFromBundle(
@@ -929,85 +929,84 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
      * Actualiza ID_ESTADO e ID_PROVISIONAL de los expedientes (padre e hijos)
      * cuando se envía realmente a Portafirmas la Resolución Provisional de Convocatoria.
      */
-    private void actualizarEstadosPropuestaProvisional(DocumentoPtfrDTO docPtfrDTO) throws ServiceException {
-        Integer idTramiteProv = this.utilConstantes.getGlobalCatalogosValores()
-                .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
-
-        if (docPtfrDTO == null || docPtfrDTO.getTramiteDTO() == null
-                || !Objects.equals(idTramiteProv, docPtfrDTO.getTramiteDTO().getIdValor())) {
-            return;
-        }
-
-        // Recopilamos el expediente del registro padre y todos los expedientes hijos vinculados
-        Set<Integer> idsExpedientes = new HashSet<>();
-        if (docPtfrDTO.getIdExpediente() != null) {
-            idsExpedientes.add(docPtfrDTO.getIdExpediente());
-        }
-
-        if (docPtfrDTO.getIdDocumentoPtfr() != null) {
-            List<AtlasFilter> filtrosHijos = new ArrayList<>();
-            filtrosHijos.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
-            filtrosHijos.add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOC_PTFR_PADRE,
-                    docPtfrDTO.getIdDocumentoPtfr(), Operador.EQUALS));
-
-            List<DocumentoPtfr> hijos = this.documentoPtfrService.find(filtrosHijos, null);
-            if (hijos != null) {
-                for (DocumentoPtfr hijo : hijos) {
-                    if (hijo.getIdExpediente() != null) {
-                        idsExpedientes.add(hijo.getIdExpediente());
-                    }
-                }
-            }
-        }
-
-        Integer idPendConcedido = this.utilConstantes.getGlobalCatalogosValores()
-                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL); // 256
-        Integer idPendDesestimado = this.utilConstantes.getGlobalCatalogosValores()
-                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL); // 257
-        Integer idPendReserva = this.utilConstantes.getGlobalCatalogosValores()
-                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL); // 258
-        Integer idPendSuspenso = this.utilConstantes.getGlobalCatalogosValores()
-                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL); // 1990
-
-        for (Integer idExpediente : idsExpedientes) {
-            ExpedienteDTO expActualizar = this.expedienteService.buscarIdSimple(idExpediente, Boolean.TRUE);
-            if (expActualizar != null && expActualizar.getEstadoComiteDTO() != null) {
-                Integer idEstadoComiteActual = expActualizar.getEstadoComiteDTO().getIdValor();
-                Integer constanteNuevoEstado = null;
-
-                if (Objects.equals(idPendConcedido, idEstadoComiteActual)) {
-                    constanteNuevoEstado = Constantes.EstadoExpediente.APROBADO_PROVISIONAL; // 219
-
-                    if (expActualizar.getConvocatoriaActDTO() != null
-                            && expActualizar.getConvocatoriaActDTO().getIdActor() != null) {
-                        ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService
-                                .buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
-                        SolicitudDTO solicitudDTO = this.solicitudService
-                                .buscarPorExpediente(expActualizar.getIdExpediente());
-
-                        if (convocatoriaActDTO != null) {
-                            this.expedienteService.crearImpresosAceptacionExpdteProv(
-                                    solicitudDTO, convocatoriaActDTO, expActualizar);
-                        }
-                    }
-                } else if (Objects.equals(idPendDesestimado, idEstadoComiteActual)
-                        || Objects.equals(idPendReserva, idEstadoComiteActual)
-                        || Objects.equals(idPendSuspenso, idEstadoComiteActual)) {
-                    constanteNuevoEstado = Constantes.EstadoExpediente.DENEGADO_PROVISIONAL; // 218
-                }
-
-                if (constanteNuevoEstado != null) {
-                    Integer idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores().get(constanteNuevoEstado);
-                    CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
-
-                    expActualizar.setEstadoDTO(nuevoEstadoDTO);
-                    expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
-                    this.expedienteService.guardar(expActualizar);
-                }
-            }
-        }
-    }
-
+//    private void actualizarEstadosPropuestaProvisional(DocumentoPtfrDTO docPtfrDTO) throws ServiceException {
+//        Integer idTramiteProv = this.utilConstantes.getGlobalCatalogosValores()
+//                .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL);
+//
+//        if (docPtfrDTO == null || docPtfrDTO.getTramiteDTO() == null
+//                || !Objects.equals(idTramiteProv, docPtfrDTO.getTramiteDTO().getIdValor())) {
+//            return;
+//        }
+//
+//        // Recopilamos el expediente del registro padre y todos los expedientes hijos vinculados
+//        Set<Integer> idsExpedientes = new HashSet<>();
+//        if (docPtfrDTO.getIdExpediente() != null) {
+//            idsExpedientes.add(docPtfrDTO.getIdExpediente());
+//        }
+//
+//        if (docPtfrDTO.getIdDocumentoPtfr() != null) {
+//            List<AtlasFilter> filtrosHijos = new ArrayList<>();
+//            filtrosHijos.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+//            filtrosHijos.add(new AtlasFilter(Constantes.Filtro.FILTRO_ID_DOC_PTFR_PADRE,
+//                    docPtfrDTO.getIdDocumentoPtfr(), Operador.EQUALS));
+//
+//            List<DocumentoPtfr> hijos = this.documentoPtfrService.find(filtrosHijos, null);
+//            if (hijos != null) {
+//                for (DocumentoPtfr hijo : hijos) {
+//                    if (hijo.getIdExpediente() != null) {
+//                        idsExpedientes.add(hijo.getIdExpediente());
+//                    }
+//                }
+//            }
+//        }
+//
+//        Integer idPendConcedido = this.utilConstantes.getGlobalCatalogosValores()
+//                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_PROVISIONAL); // 256
+//        Integer idPendDesestimado = this.utilConstantes.getGlobalCatalogosValores()
+//                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DESESTIMADO_PROVISIONAL); // 257
+//        Integer idPendReserva = this.utilConstantes.getGlobalCatalogosValores()
+//                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_RESERVA_PROVISIONAL); // 258
+//        Integer idPendSuspenso = this.utilConstantes.getGlobalCatalogosValores()
+//                .get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_SUSPENSO_PROVISIONAL); // 1990
+//
+//        for (Integer idExpediente : idsExpedientes) {
+//            ExpedienteDTO expActualizar = this.expedienteService.buscarIdSimple(idExpediente, Boolean.TRUE);
+//            if (expActualizar != null && expActualizar.getEstadoComiteDTO() != null) {
+//                Integer idEstadoComiteActual = expActualizar.getEstadoComiteDTO().getIdValor();
+//                Integer constanteNuevoEstado = null;
+//
+//                if (Objects.equals(idPendConcedido, idEstadoComiteActual)) {
+//                    constanteNuevoEstado = Constantes.EstadoExpediente.APROBADO_PROVISIONAL; // 219
+//
+//                    if (expActualizar.getConvocatoriaActDTO() != null
+//                            && expActualizar.getConvocatoriaActDTO().getIdActor() != null) {
+//                        ConvocatoriaActDTO convocatoriaActDTO = this.convocatoriaActService
+//                                .buscarId(expActualizar.getConvocatoriaActDTO().getIdActor());
+//                        SolicitudDTO solicitudDTO = this.solicitudService
+//                                .buscarPorExpediente(expActualizar.getIdExpediente());
+//
+//                        if (convocatoriaActDTO != null) {
+//                            this.expedienteService.crearImpresosAceptacionExpdteProv(
+//                                    solicitudDTO, convocatoriaActDTO, expActualizar);
+//                        }
+//                    }
+//                } else if (Objects.equals(idPendDesestimado, idEstadoComiteActual)
+//                        || Objects.equals(idPendReserva, idEstadoComiteActual)
+//                        || Objects.equals(idPendSuspenso, idEstadoComiteActual)) {
+//                    constanteNuevoEstado = Constantes.EstadoExpediente.DENEGADO_PROVISIONAL; // 218
+//                }
+//
+//                if (constanteNuevoEstado != null) {
+//                    Integer idNuevoEstado = this.utilConstantes.getGlobalCatalogosValores().get(constanteNuevoEstado);
+//                    CatalogosValoresDTO nuevoEstadoDTO = this.catalogosValoresService.buscarId(idNuevoEstado);
+//
+//                    expActualizar.setEstadoDTO(nuevoEstadoDTO);
+//                    expActualizar.setEstadoProvisionalDTO(nuevoEstadoDTO);
+//                    this.expedienteService.guardar(expActualizar);
+//                }
+//            }
+//        }
+//    }
     
     public void enviarANote() {
         try {
@@ -1136,9 +1135,25 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
 
                 expediente = this.expedienteDAO.merge(expediente);
                 this.expedienteHistDAO.crearHistorico(expediente, null);
+            } else if (catalogos.get(Constantes.Tramite.CONCESION).equals(idValorTramite)
+                    && expediente.getEstadoConcesion() != null) {
+                // VMM 01/12/26 MD-3326: concesion conjunta, el estado beneficiario sale del estado de
+                // concesion: Concedido definitivo (223) -> 284 / Denegado definitivo (222) -> 283
+                Integer idEstadoConcesion = expediente.getEstadoConcesion().getIdValor();
+                Integer nmEstadoBenef = null;
+                if (catalogos.get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO).equals(idEstadoConcesion)) {
+                    nmEstadoBenef = Constantes.EstadoExpedienteBeneficiario.CONCEDIDO_DEFINITIVO;
+                } else if (catalogos.get(Constantes.EstadoExpediente.DENEGADO_DEFINITIVO).equals(idEstadoConcesion)) {
+                    nmEstadoBenef = Constantes.EstadoExpedienteBeneficiario.DENEGADO_DEFINITIVO;
+                }
+                if (nmEstadoBenef != null) {
+                    expediente.setEstadoBenef(new CatalogosValores(catalogos.get(nmEstadoBenef)));
+                    expediente = this.expedienteDAO.merge(expediente);
+                    this.expedienteHistDAO.crearHistorico(expediente, null);
+                }
             }
 
-            
+
             // MD-2148 actualizamos el estado interno a desistido
             // provisional
             if (docPtfrDTO.getTramiteDTO().getIdValor()
@@ -1191,20 +1206,49 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
             }
             
             if (docPtfrDTO.getTramiteDTO().getIdValor()
-                    .equals(utilConstantes.getGlobalCatalogosValores()
-                            .get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO))) {
-                if (expediente.getEstado().getNmConstante().equals(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO)) {
-                    CatalogosValoresDTO concedidoDef = this.catalogosValoresService.buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO);
-                    expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(concedidoDef));
-                    expediente = this.expedienteDAO.merge(expediente);
-                    this.expedienteHistDAO.crearHistorico(expediente, null);
-                } else if (expediente.getEstado().getNmConstante().equals(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO)) {
-                    CatalogosValoresDTO denegadoDef = this.catalogosValoresService.buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO);
-                    expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(denegadoDef));
-                    expediente = this.expedienteDAO.merge(expediente);
-                    this.expedienteHistDAO.crearHistorico(expediente, null);
+                    .equals(catalogos.get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL))) {
+                ExpedienteDTO expDTO = this.expedienteService
+                        .buscarIdSimple(docPtfrDTO.getIdExpediente(), Boolean.FALSE);
+                if (expDTO != null && expDTO.getEstadoDTO() != null) {
+                    Integer idEstadoExp = expDTO.getEstadoDTO().getIdValor();
+                    if (catalogos.get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL).equals(idEstadoExp)) {
+                        CatalogosValoresDTO aprobadoProv = this.catalogosValoresService
+                                .buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.APROBADO_PROVISIONAL); // 281
+                        expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(aprobadoProv));
+                        expediente = this.expedienteDAO.merge(expediente);
+                        this.expedienteHistDAO.crearHistorico(expediente, null);
+                    } else if (catalogos.get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL).equals(idEstadoExp)) {
+                        CatalogosValoresDTO denegadoProv = this.catalogosValoresService
+                                .buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.DENEGADO_PROVISIONAL); // 280
+                        expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(denegadoProv));
+                        expediente = this.expedienteDAO.merge(expediente);
+                        this.expedienteHistDAO.crearHistorico(expediente, null);
+                    }
                 }
             }
+
+            if (docPtfrDTO.getTramiteDTO().getIdValor()
+                    .equals(catalogos.get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO))) {
+                ExpedienteDTO expDTO = this.expedienteService
+                        .buscarIdSimple(docPtfrDTO.getIdExpediente(), Boolean.FALSE);
+                if (expDTO != null && expDTO.getEstadoDTO() != null) {
+                    Integer idEstadoExp = expDTO.getEstadoDTO().getIdValor();
+                    if (catalogos.get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(idEstadoExp)) {
+                        CatalogosValoresDTO concedidoDef = this.catalogosValoresService
+                                .buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO); // 293
+                        expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(concedidoDef));
+                        expediente = this.expedienteDAO.merge(expediente);
+                        this.expedienteHistDAO.crearHistorico(expediente, null);
+                    } else if (catalogos.get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(idEstadoExp)) {
+                        CatalogosValoresDTO denegadoDef = this.catalogosValoresService
+                                .buscarNmConstante(Constantes.EstadoExpedienteBeneficiario.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO); // 294
+                        expediente.setEstadoBenef(CatalogosValoresToEntity.INSTANCE.apply(denegadoDef));
+                        expediente = this.expedienteDAO.merge(expediente);
+                        this.expedienteHistDAO.crearHistorico(expediente, null);
+                    }
+                }
+            }
+
 
             AtlasMessageUtils.addInfoMessageFromBundle(
                     ConstantesWeb.Mensajes.ENVIO_NOTE_CORRECTO);
@@ -1334,7 +1378,9 @@ public class EnvioNotificacionesBean extends CatalogoBean<EnvioNotificacionesPor
                     tramitesNoFormPdf.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL));
                     tramitesNoFormPdf.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_DEFINITIVO));
                     tramitesNoFormPdf.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO));
-                    
+                    // VMM 01/12/26 MD-3320: concesion conjunta, se firma la Notificacion (307) subida
+                    tramitesNoFormPdf.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION));
+
                     // AÑADIR TRAMITE NUEVO
 
                     if (tramitesNoFormPdf.contains(ptfrDTO.getTramiteDTO().getIdValor()) && ptfrDTO != null

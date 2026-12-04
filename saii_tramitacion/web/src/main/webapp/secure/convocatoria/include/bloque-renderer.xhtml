@@ -765,17 +765,36 @@
                     
                                 <!-- Otro tipo -->
                                 <h:outputText value="#{bloqueComponente.datos[indice].dsValor}"
-                                              rendered="#{bloqueComponente.componenteDTO.tipoDTO.dsValor ne 'Catálogo' 
+                                              rendered="#{bloqueComponente.componenteDTO.tipoDTO.dsValor ne 'Catálogo'
                                                          and bloqueComponente.componenteDTO.subTipoDTO.dsValor ne 'Fecha'}" />
                             </h:panelGroup>
                         </p:columns>
+
+                        <!-- VMM 03/12/26 MD-3303: documentos de cada fila (ligados por ID_DATO), como en la consulta
+                             de la solicitud en saii_sol. El bloque de documentos suelto ya no se pinta (ver esTipoDocumento) -->
+                        <p:column headerText="#{bundle['convocatorias.detalle.solicitudes.expedientes.documentos.label.documentos.titulo']}"
+                                  rendered="#{expedienteBean.tieneDocumentosMultiregistro(bloque)}">
+                            <p:repeat value="#{expedienteBean.documentosFilaMultiregistro(bloque, indice)}" var="docFila">
+                                <h:panelGroup layout="block">
+                                    <h:outputText value="#{docFila.tipoDocumentoDTO.dsValor}" />
+                                    <p:link href="#{request.contextPath}/DescargaFicaServlet"
+                                            target="_blank"
+                                            title="#{bundle['boton.descargar']}">
+                                        <f:param name="cdFica" value="#{docFila.cdFica}" />
+                                        <i class="fas fa-download"></i>
+                                    </p:link>
+                                </h:panelGroup>
+                            </p:repeat>
+                        </p:column>
                     </p:dataTable>
                         
              </p:panelGrid>
     </p:column>
     
     <!-- Lógica para esTipoDocumento -->
-    <p:column rendered="#{bloque.esTipoDocumento}">
+    <!-- VMM 03/12/26 MD-3303: si el bloque de documentos cuelga de un multiregistro, sus documentos van por fila
+         en la tabla del multiregistro (columna Documentos) -->
+    <p:column rendered="#{bloque.esTipoDocumento and !expedienteBean.esBloqueDocumentoDeMultiregistro(bloque)}">
         <p:repeat
             value="#{bloque.lstBloqueComponenteDTO}"
             var="bloqueComponenteDocInt">

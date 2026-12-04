@@ -3,6 +3,7 @@ package org.madrid.saii.lib.services;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,9 +11,9 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.madrid.saii.lib.dao.ExpedienteHistDAO;
 import org.madrid.saii.lib.dao.NotificacionCiudadanoDAO;
 import org.madrid.saii.lib.dao.NotificacionCiudadanoDocDAO;
-import org.madrid.saii.lib.domain.CatalogosValores;
 import org.madrid.saii.lib.domain.ExpedienteDoc;
 import org.madrid.saii.lib.domain.NotificacionCiudadano;
 import org.madrid.saii.lib.domain.NotificacionCiudadanoDoc;
@@ -30,6 +31,7 @@ import org.madrid.saii.lib.util.Utils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,7 @@ import atlas.busquedas.domain.AtlasFilter;
 import atlas.busquedas.domain.AtlasFilter.Operador;
 import atlas.busquedas.domain.AtlasSort;
 import atlas.core.exceptions.ServiceException;
+import atlas.core.util.UserUtils;
 
 /**
  * Implementación del servicio para la clase de dominio NotificacionCiudadano
@@ -134,6 +137,9 @@ public class NotificacionCiudadanoServiceImpl extends
     @Autowired
     @Lazy
     private ExpedienteService expedienteService;
+    
+    @Autowired
+    private ExpedienteHistDAO expedienteHistDAO;
 
     /**
      *
@@ -344,24 +350,39 @@ public class NotificacionCiudadanoServiceImpl extends
     }
 
     @Override
-    @Transactional(readOnly = false)
-    public CatalogosValoresDTO actualizarRevision(Integer idNotificacion, Integer idExpediente, boolean revisada)
+    @Transactional(readOnly = false, rollbackFor = ServiceException.class)
+    public NotificacionCiudadanoDTO actualizarRevision(Integer idNotificacion, Integer idExpediente)
             throws ServiceException {
+        GrantedAuthority[] roles = UserUtils.getUserRoles();
+        String usuario = UserUtils.getUserName();
+        if (StringUtils.isBlank(usuario) || roles == null || roles.length == 0
+                || !Arrays.asList(Constantes.Rol.GESTOR, Constantes.Rol.SUPERVISOR,
+                        Constantes.Rol.ADMINISTRADOR, Constantes.Rol.SUPER_ADMINISTRADOR)
+                        .contains(roles[0].getAuthority())) {
+            throw new ServiceException("comunicacionCiudadano.revision.sinPermiso");
+        }
         NotificacionCiudadano comunicacion = idNotificacion == null ? null : this.find(idNotificacion);
         if (comunicacion == null || comunicacion.getFcBajaFila() != null || idExpediente == null
                 || !idExpediente.equals(comunicacion.getExpediente().getIdExpediente())) {
-            throw new ServiceException("La comunicación no pertenece al expediente seleccionado.");
+            throw new ServiceException("comunicacionCiudadano.revision.expedienteIncorrecto");
         }
-        CatalogosValoresDTO estadoRevision = this.catalogosValoresService.buscarNmConstante(revisada
-                ? Constantes.EstadoNotifiCiud.RESUELTA : Constantes.EstadoNotifiCiud.PENDIENTE_REVISION);
-        if (estadoRevision.getIdValor() == null) {
-            throw new ServiceException("No se ha encontrado el estado de revisión de la comunicación.");
+        if (comunicacion.getEstado() == null || !Constantes.EstadoNotifiCiud.PENDIENTE_REVISION.equals(
+                comunicacion.getEstado().getNmConstante())) {
+            throw new ServiceException("comunicacionCiudadano.revision.noPendiente");
         }
-        CatalogosValores estado = CatalogosValoresToEntity.INSTANCE.apply(estadoRevision);
-        comunicacion.setEstado(estado);
+        CatalogosValoresDTO estadoRevision = this.catalogosValoresService
+                .buscarNmConstante(Constantes.EstadoNotifiCiud.RESUELTA);
+        if (estadoRevision == null || estadoRevision.getIdValor() == null) {
+            throw new ServiceException("comunicacionCiudadano.revision.error");
+        }
+        comunicacion.setEstado(CatalogosValoresToEntity.INSTANCE.apply(estadoRevision));
+        comunicacion.setCdUsuModif(Utils.valorAuditoria(usuario));
+        comunicacion.setFcModifFila(new Date());
         this.insertOrUpdate(comunicacion);
-        return estadoRevision;
+        this.expedienteHistDAO.crearHistorico(comunicacion.getExpediente(), comunicacion.getCdUsuModif());
+        return NotificacionCiudadanoToDTO.INSTANCE.apply(comunicacion);
     }
+    
     @Override
     public List<ExpedienteDocDTO> buscarDocumentosComunicacion(Integer idNotificacion,
             Integer idExpediente) throws ServiceException {

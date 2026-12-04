@@ -312,7 +312,12 @@ public class ConvocatoriaPlaServiceImpl
                )) {
            rst = Boolean.FALSE;
        }
-       
+
+       // VMM 01/12/26 MD-3320: la concesion conjunta (413) solo lleva plantilla en convocatorias de resolucion conjunta
+       if (idValor.equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION))) {
+           rst = Constantes.TipoResolucionModalidad.RESOLUCION_CONJUNTA.equals(cdTipoResolucion);
+       }
+
        return rst;
    }
     
@@ -363,6 +368,9 @@ public class ConvocatoriaPlaServiceImpl
             convocatoriaPla.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_ACEPTACION_DESISTIMIENTO_AYUDA);
         } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO).equals(valorTramite.getIdValor())) {
             convocatoriaPla.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO);
+        // VMM 01/12/26 MD-3320: concesion conjunta (413), alias de Portafirmas propio
+        } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION).equals(valorTramite.getIdValor())) {
+            convocatoriaPla.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_CONCESION_CONV);
         }
         
         if (tipoResolModalidad != null 
@@ -529,6 +537,9 @@ public class ConvocatoriaPlaServiceImpl
            dto.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_ACEPTACION_DESISTIMIENTO_AYUDA);
        } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO).equals(valorTramite.getIdValor())) {
            dto.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_EXCLUSION_DESISTIMIENTO_CONJUNTO);
+       // VMM 01/12/26 MD-3320: concesion conjunta (413), alias de Portafirmas propio
+       } else if (utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.CONCESION).equals(valorTramite.getIdValor())) {
+           dto.setCdPlantilla(Constantes.TipoDocumentoPtfr.PLANTILLA_RESOLUCION_CONCESION_CONV);
        }
        
        if (tipoResolModalidad != null 

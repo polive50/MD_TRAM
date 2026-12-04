@@ -1044,3 +1044,15 @@ background-color: #32b430 !important;
     position: absolute !important;
     z-index: 999999 !important;
 }
+
+
+.tabla-scroll-modal .ui-datatable-tablewrapper {
+    max-height: 380px;
+    overflow-y: auto;
+}
+
+.tabla-scroll-modal .ui-datatable-tablewrapper thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}

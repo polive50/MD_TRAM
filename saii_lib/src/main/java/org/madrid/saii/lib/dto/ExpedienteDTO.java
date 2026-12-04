@@ -713,5 +713,8 @@ public class ExpedienteDTO extends AuditoriaDTO implements Serializable {
     @JsonIgnore
     private Boolean bAvisoNotifCiudadano;
 
+    private String itRevIntervencion;
     
+    private String tlObsIntervencion;
+   
 }

@@ -248,7 +248,7 @@
 
                 <atlasp:message tipo="info"
                     texto="#{bundle['solapa.resolucion.alegaciones.no.presentadas.plazo.expirado']}"
-                    rendered="#{!expedienteBean.expedienteDTO.modoConsulta and resolucionBean.mostrarMensajeSinAlegacionesExpirada()}" />
+                    rendered="#{!expedienteBean.expedienteDTO.modoConsulta and resolucionBean.mostrarMensajeSinAlegacionesExpiradaConjunta()}" />
 
                     <p:fieldset
                         legend="#{bundle['solapa.resol.titulo.alegaciones']}"
@@ -365,6 +365,41 @@
 <!--                 disabled="#{!resolucionBean.habilitarBotonSubirResolucionDefinitiva(convocatoriasBean.modoConsulta)}"> -->
 <!--             </p:commandButton> -->
 
+
+                <!-- Mensaje cuando el estado de financiación es 140 -->
+                <p:panelGrid columns="1" columnClasses="ui-g-12"
+                    rendered="#{!expedienteBean.expedienteDTO.modoConsulta and resolucionBean.mostrarMensajeRevFinanPendienteAlegacion()}">
+                    <atlasp:message tipo="info"
+                        texto="Revisión de financiación pendiente" />
+                </p:panelGrid>
+                
+                <!-- Botones cuando el estado de financiación NO es 140 (estado exp 218 o 219 e IT_ACEPTA_PROV = N) -->
+                <p:commandButton id="btnPrpuestaResolucionDefinitivaConjuntaSinAceptacion"
+                    class="ui-button ui-widget ui-state-default ui-corner-all ui-button-text-icon-left atlas-btn btn-success"
+                    action="#{resolucionBean.cambiarEstadoPropuestaAlegacionAceptacada(true)}"
+                    ajax="true"
+                    value="Pasar a pendiente propuesta resolución definitiva concedido"
+                    alt="Pasar a pendiente propuesta resolución definitiva concedido"
+                    title="Pasar a pendiente propuesta resolución definitiva concedido"
+                    icon="fa fa-check" 
+                    update="outpanelResolucionProvAlegSolapa"
+                    rendered="#{!expedienteBean.expedienteDTO.modoConsulta and resolucionBean.mostrarBotonesPropuestaAlegacionSinAceptacion()}">
+                </p:commandButton>
+                
+                <p:commandButton id="btnPrpuestaResolucionDefinitivaConjuntaSinAceptacionDene"
+                    class="ui-button ui-widget ui-state-default ui-corner-all ui-button-text-icon-left atlas-btn btn-danger"
+                    action="#{resolucionBean.cambiarEstadoPropuestaAlegacionAceptacada(false)}"
+                    ajax="true"
+                    value="Pasar a pendiente propuesta resolución definitiva denegado"
+                    alt="Pasar a pendiente propuesta resolución definitiva denegado"
+                    title="Pasar a pendiente propuesta resolución definitiva denegado"
+                    icon="fa fa-ban" 
+                    update="outpanelResolucionProvAlegSolapa"
+                    rendered="#{!expedienteBean.expedienteDTO.modoConsulta and resolucionBean.mostrarBotonesPropuestaAlegacionSinAceptacion()}">
+                </p:commandButton>
+
+
+
                <!-- VMM 13/11/26 MD-3243: icono check en vez de upload (no sube nada, solo cambia el estado) y se oculta
                     cuando el expediente ya esta en propuesta de resolucion de exclusion/desistimiento definitivo o resuelto -->
                <p:commandButton id="btnPrpuestaResolucionDefinitivaConjunta"
@@ -377,7 +412,6 @@
                icon="fa fa-check" update="outpanelResolucionSolapa"
                rendered="#{!expedienteBean.expedienteDTO.modoConsulta and resolucionBean.mostrarBotonPropuestaResDef()}" >
             </p:commandButton>
-
 
         
             <p:commandButton id="btnDescargarResolucionDefinitivaConjunto"
@@ -562,6 +596,49 @@
 
         
         </p:panelGrid>
+        
+            <!-- SECCIÓN REVISIÓN DE INTERVENCIÓN (CONJUNTA) -->
+                <h:outputText styleClass="tituloFormulario"
+                    value="Revisión de intervención" />
+                
+                <p:panelGrid id="panelRevisionIntervencionConj"
+                    columns="1" layout="grid"
+                    styleClass="ui-panelgrid-blank"
+                    columnClasses="ui-g-12">
+
+                
+                    <!-- Checkbox: mejor event="change" para que dispare al marcar/desmarcar -->
+                        <p:selectBooleanCheckbox id="chkRevisadoIntervencionConj"
+                            value="#{resolucionBean.revisadoPorIntervencion}"
+                            itemLabel="Revisado por Intervención"
+                            disabled="#{expedienteBean.expedienteDTO.modoConsulta or convocatoriasBean.modoConsulta}">
+                            <p:ajax event="change"
+                                listener="#{resolucionBean.guardarRevisionIntervencion}"
+                                process="@this"
+                                update="@none"
+                                partialSubmit="true" />
+                        </p:selectBooleanCheckbox>
+                        
+                        <p:outputLabel for="txtObsIntervencionConj"
+                           value="Observaciones de intervención" />
+                        
+                        <!-- Caja de comentarios: guarda al salir del campo (blur) -->
+                        <p:inputTextarea id="txtObsIntervencionConj"
+                            value="#{expedienteBean.expedienteDTO.tlObsIntervencion}"
+                            maxlength="2000"
+                            rows="3"
+                            autoResize="false"
+                            style="width: 100%;"
+                            disabled="#{expedienteBean.expedienteDTO.modoConsulta or convocatoriasBean.modoConsulta}"
+                            placeholder="Introduzca las observaciones de la revisión...">
+                            <p:ajax event="blur"
+                                listener="#{resolucionBean.guardarRevisionIntervencion}"
+                                process="@this"
+                                update="@none"
+                                partialSubmit="true" />
+                        </p:inputTextarea>
+
+                </p:panelGrid>
         
         
         <!-- Sección Desistimiento expreso -->

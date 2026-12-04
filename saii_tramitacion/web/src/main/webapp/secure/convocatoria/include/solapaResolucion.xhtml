@@ -793,6 +793,48 @@
                 
                 </p:panelGrid>
   
+  
+                <h:outputText styleClass="tituloFormulario"
+                            value="Revisión de intervención" />
+                        
+                        <p:panelGrid id="panelRevisionIntervencionInd"
+                            columns="1" layout="grid"
+                            styleClass="ui-panelgrid-blank"
+                            columnClasses="ui-g-12">
+                        
+                            <!-- Checkbox: mejor event="change" para que dispare al marcar/desmarcar -->
+                            <p:selectBooleanCheckbox id="chkRevisadoIntervencionInd"
+                                value="#{resolucionBean.revisadoPorIntervencion}"
+                                itemLabel="Revisado por Intervención"
+                                disabled="#{expedienteBean.expedienteDTO.modoConsulta or convocatoriasBean.modoConsulta}">
+                                <p:ajax event="change"
+                                    listener="#{resolucionBean.guardarRevisionIntervencion}"
+                                    process="@this"
+                                    update="@none"
+                                    partialSubmit="true" />
+                            </p:selectBooleanCheckbox>
+                        
+                            <p:outputLabel for="txtObsIntervencionInd"
+                                value="Observaciones de intervención" />
+                        
+                            <!-- Caja de comentarios: guarda al salir del campo (blur) -->
+                            <p:inputTextarea id="txtObsIntervencionInd"
+                                value="#{expedienteBean.expedienteDTO.tlObsIntervencion}"
+                                maxlength="2000"
+                                rows="3"
+                                autoResize="false"
+                                style="width: 100%;"
+                                disabled="#{expedienteBean.expedienteDTO.modoConsulta or convocatoriasBean.modoConsulta}"
+                                placeholder="Introduzca las observaciones de la revisión...">
+                                <p:ajax event="blur"
+                                    listener="#{resolucionBean.guardarRevisionIntervencion}"
+                                    process="@this"
+                                    update="@none"
+                                    partialSubmit="true" />
+                            </p:inputTextarea>
+                        
+                        </p:panelGrid>
+  
         
     </p:panelGrid>
     

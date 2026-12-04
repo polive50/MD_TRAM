@@ -1231,4 +1231,25 @@ public interface ExpedienteService extends BaseService<Expediente, Integer, Expe
             ConvocatoriaActDTO convocatoriaActDTO, ExpedienteDTO expedienteDTO)
             throws ServiceException;
 
+    /**
+     * VMM 01/12/26 MD-3320: valida la configuracion (bloques y componentes) de los impresos posteriores
+     * de la convocatoria (todos salvo solicitud y complementario), igual que al resolver. Si es incorrecta
+     * lanza ServiceException personalizada con el mensaje que indica que corregir en saii_administracion.
+     */
+    void validarConfigImpresosPosteriores(Integer idConvocatoria, List<String> listMensajesError)
+            throws ServiceException;
+
+    /**
+     * VMM 01/12/26 MD-3320: crea los impresos posteriores (justificaciones, contratos...) de un expediente
+     * concedido, salvo que ya los tenga. Devuelve true si los ha creado.
+     */
+    boolean crearImpresosPosterioresConcesion(Integer idExpediente) throws ServiceException;
+    
+    /**
+     * 
+     * @param impresoDTO
+     * @throws ServiceException
+     */
+    public void validarEstructuraImpreso(ImpresoDTO impresoDTO) throws ServiceException;
+
 }

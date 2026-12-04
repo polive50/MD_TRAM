@@ -2834,15 +2834,27 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
     @Override
     public List<ResolucionConcesionDTO> listaResolucionConcesion(
             Integer idConvocatoria, List<Integer> idsEstado) {
+        return this.listaResolucionConcesion(idConvocatoria, idsEstado, null);
+    }
+
+    /** VMM 01/12/26 MD-3320: filtro y descripcion del estado de concesion (ID_ESTADO_CONCESION) */
+    @Override
+    public List<ResolucionConcesionDTO> listaResolucionConcesion(
+            Integer idConvocatoria, List<Integer> idsEstado, List<Integer> idsEstadoConcesion) {
+        boolean filtrarConcesion = idsEstadoConcesion != null && !idsEstadoConcesion.isEmpty();
         StringBuilder queryHql = new StringBuilder();
         queryHql.append(" select new org.madrid.saii.lib.dto.ResolucionConcesionDTO(");
         queryHql.append(" ex.idExpediente, co.idLineaAyuda.dsValor, ex.interesado.dsNombre,");
-        queryHql.append(" ex.cdExpediente, ex.estado.dsValor, ex.interesado.cdNumIden)");
+        queryHql.append(" ex.cdExpediente, ex.estado.dsValor, ex.interesado.cdNumIden, ec.dsValor)");
         queryHql.append(" from Expediente ex");
         queryHql.append(" join ex.solicitud so");
         queryHql.append(" join so.convocatoria co");
+        queryHql.append(" left join ex.estadoConcesion ec");
         queryHql.append(" where co.idConvocatoria = :idConvocatoria");
         queryHql.append(" and ex.estado.idValor in (:idsEstado)");
+        if (filtrarConcesion) {
+            queryHql.append(" and ec.idValor in (:idsEstadoConcesion)");
+        }
         queryHql.append(" and co.fcBajaFila is null");
         queryHql.append(" and so.fcBajaFila is null");
         queryHql.append(" and ex.fcBajaFila is null");
@@ -2852,6 +2864,9 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
         Map<String, Object> params = new HashMap<>();
         params.put("idConvocatoria", idConvocatoria);
         params.put("idsEstado", idsEstado);
+        if (filtrarConcesion) {
+            params.put("idsEstadoConcesion", idsEstadoConcesion);
+        }
 
         @SuppressWarnings("unchecked")
         List<ResolucionConcesionDTO> listado =
@@ -3512,7 +3527,7 @@ public class ExpedienteDAOImpl extends BaseDAOImpl<Expediente, Integer> implemen
        queryHql.append(" coSub.tlSubmodalidad,");
        queryHql.append(" int.dsNombre,");
        queryHql.append(" ex.cdExpediente,");
-       queryHql.append(" est.dsValor,");
+       queryHql.append(" ep.dsValor,");
        queryHql.append(" int.cdNumIden,");
        queryHql.append(" est.idValor");
        queryHql.append(") ");

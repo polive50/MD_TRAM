@@ -425,6 +425,16 @@ public interface PdfService {
 
     void generaFirmaReciboPresentacionPresupPlazosOtros(ExpedienteDTO expedienteDTO) throws ServiceException;
 
+    /**
+     * Método que genera el documento PDF del recibo de la subsanación de una
+     * modificación de presupuesto/plazos/otros (sin actas), lo firma y lo
+     * sube a EREG.
+     *
+     * @param expedienteDTO ExpedienteDTO
+     * @throws ServiceException
+     */
+    void generaFirmaReciboSubsanacionPresupPlazosOtros(ExpedienteDTO expedienteDTO) throws ServiceException;
+
     DocumentoDTO descargarModificacionesPresupPlazosOtros(Integer idModificacion) throws ServiceException;
 
     void generaFirmaReciboPresentacionReq(ExpedienteDTO expedienteDTO, Object object,

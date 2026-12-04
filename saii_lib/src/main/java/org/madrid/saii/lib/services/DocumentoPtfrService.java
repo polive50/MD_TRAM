@@ -294,6 +294,26 @@ public interface DocumentoPtfrService
      * (envio padre, ID_DOC_PTFR_PADRE = 0, del tramite Resolucion Convocatoria Provisional 420)
      */
     boolean existeResolucionProvisionalEnviada(Integer idConvocatoria) throws ServiceException;
+
+    /**
+     * VMM 01/12/26 MD-3320: indica si la convocatoria tiene algun envio activo del tramite Concesion (413)
+     */
+    boolean existeEnvioConcesionConvocatoria(Integer idConvocatoria) throws ServiceException;
+
+    /**
+     * VMM 01/12/26 MD-3320: envio conjunto de la resolucion de concesion a la cola de Portafirmas (tramite
+     * Concesion 413) en una unica transaccion. Encola un envio por expediente pendiente (estado 253 con
+     * concesion 262, o 254 con concesion 263), el primero padre y el resto hijos; pasa la concesion a 223/222,
+     * la solicitud a Concedida/Denegada, deja historico y crea los impresos posteriores de los concedidos.
+     *
+     * @param idConvocatoria convocatoria
+     * @param notificacion PDF de la Notificacion (tipo 307) que se envia a firmar
+     * @param usuario usuario que envia
+     * @param listMensajesError se rellena con el detalle si la configuracion de impresos es incorrecta
+     * @return numero de expedientes enviados
+     */
+    int enviarResolucionConcesionConjunta(Integer idConvocatoria, byte[] notificacion, String usuario,
+            List<String> listMensajesError) throws ServiceException;
     
     /**
      * Comrpueba si los destinatarios están dados de alta en NOTE

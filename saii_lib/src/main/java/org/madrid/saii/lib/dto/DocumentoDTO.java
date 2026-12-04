@@ -37,6 +37,7 @@ public class DocumentoDTO implements Serializable {
         this.enEreg = Boolean.FALSE;
         this.esPresentacionContrato= Boolean.FALSE;
         this.esSubsanacionContrato = Boolean.FALSE;
+        this.esSubsanacionModPresPlazosOtros = Boolean.FALSE;
         this.itAutoriza=null;
     }
 
@@ -95,6 +96,12 @@ public class DocumentoDTO implements Serializable {
      * subsanaciín de requisitos
      */
     private Boolean esSubsanacionReq;
+
+    /**
+     * Variable que representa si el documento viene del formulario de
+     * subsanación de una modificación de presupuesto/plazos/otros (sin actas)
+     */
+    private Boolean esSubsanacionModPresPlazosOtros;
 
     /**
      * Variable que representa si el documento viene el formulario de alegación

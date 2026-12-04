@@ -1045,15 +1045,16 @@ public class ExpedienteBean extends CatalogoBean<Expediente, Integer> {
 
                       // --- NUEVO: Poner en rojo la pestaña Resolución si hay desistimiento expreso resuelto pendiente de enviar a PTFR ---
                       if (!this.convocatoriasBean.isModoConsulta()) {
-                          NotificacionCiudadanoDTO notifDesistimiento = this.notificacionCiudadanoService
-                                  .buscarPresentadaPorExpedienteyAsunto(
-                                          idExpedienteSeleccionado,
-                                          this.utilConstantes.getGlobalCatalogosValores()
-                                                  .get(Constantes.TiposNotifCiudadano.DESISTIMIENTO_EXPRESO),
-                                          this.utilConstantes.getGlobalCatalogosValores()
-                                                  .get(Constantes.EstadoNotifiCiud.RESUELTA));
+                          List<AtlasFilter> filtrosDesistimiento = new ArrayList<>(filtrosComunicaciones);
+                          filtrosDesistimiento.add(new AtlasFilter(Constantes.Filtro.FILTRO_NOTIFICACION_CIUDADANO_ID_ASUNTO,
+                                  this.utilConstantes.getGlobalCatalogosValores()
+                                          .get(Constantes.TiposNotifCiudadano.DESISTIMIENTO_EXPRESO),
+                                  Operador.EQUALS));
+                          filtrosDesistimiento.add(new AtlasFilter(Constantes.Filtro.FILTRO_ESTADO_IDVALOR,
+                                  this.utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoNotifiCiud.RESUELTA),
+                                  Operador.EQUALS));
 
-                          if (notifDesistimiento != null && notifDesistimiento.getIdNotificacion() != null) {
+                          if (this.notificacionCiudadanoService.count(filtrosDesistimiento) > 0) {
                               // Comprobamos si ya existe envío en cola/portafirmas para el trámite DESISTIMIENTO
                               List<DocumentoPtfrDTO> lstDesistimientoPtfr = this.documentoPtfrService
                                       .buscarPorExpedienteTramite(
@@ -1097,7 +1098,69 @@ public class ExpedienteBean extends CatalogoBean<Expediente, Integer> {
                            expediente.setBAvisoResolucion(Boolean.TRUE);
                        }
                    }
-               }                  
+               }   
+               
+            // --- Casuísticas adicionales para marcar la pestaña Resolución en rojo ---
+               boolean esModoConsulta = Boolean.TRUE.equals(this.convocatoriasBean.isModoConsulta())
+                       || Boolean.TRUE.equals(expediente.getModoConsulta());
+
+               if (!esModoConsulta && this.convocatoriaDTO != null) {
+                   Integer idEstadoActualExp = (expediente.getEstadoDTO() != null)
+                           ? expediente.getEstadoDTO().getIdValor()
+                           : null;
+
+                   // Caso 1: Alegación pendiente de aceptar o rechazar (229) con sus documentos revisados
+                   Integer idEstadoPdteRevAleg = utilConstantes.getGlobalCatalogosValores()
+                           .get(Constantes.EstadoExpediente.PENDIENTE_REVISION_ALEGACIONES);
+                   Integer idEstadoDocPdteRev = utilConstantes.getGlobalCatalogosValores()
+                           .get(Constantes.EstadoDocumento.PENDIENTE_REVISION);
+                   Integer idTramiteAlegaciones = utilConstantes.getGlobalCatalogosValores()
+                           .get(Constantes.Tramite.ALEGACIONES);
+
+                   List<ExpedienteDocDTO> listaDocsExp = expedienteDTO.getLstExpedienteDocDTO();
+                   boolean hayDocsAlegacionPendientesRevision = listaDocsExp != null && listaDocsExp.stream()
+                           .filter(f -> f != null && f.getFcBajaFila() == null)
+                           .filter(f -> f.getTramiteDTO() != null
+                                   && Objects.equals(idTramiteAlegaciones, f.getTramiteDTO().getIdValor()))
+                           .anyMatch(f -> f.getEstadoDTO() != null
+                                   && Objects.equals(idEstadoDocPdteRev, f.getEstadoDTO().getIdValor()));
+
+                   boolean esCaso1AlegacionPdteRevDocsOk = idEstadoActualExp != null
+                           && Objects.equals(idEstadoActualExp, idEstadoPdteRevAleg)
+                           && !hayDocsAlegacionPendientesRevision;
+
+                   // Caso 2: Alegación aceptada (itAlegacionRevisada = "S") con ACEPTA_PROV = N (false),
+                   // en estado provisional (aprobado/denegado) y con financiación en REVISION_FINANCIACION_OK
+                   Integer idAprobadoProv = utilConstantes.getGlobalCatalogosValores()
+                           .get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL);
+                   Integer idDenegadoProv = utilConstantes.getGlobalCatalogosValores()
+                           .get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL);
+                   Integer idRevFinanOk = utilConstantes.getGlobalCatalogosValores()
+                           .get(Constantes.EstadoFinanciacion.REVISION_FINANCIACION_OK);
+
+                   boolean esEstadoProvisional = idEstadoActualExp != null
+                           && (Objects.equals(idEstadoActualExp, idAprobadoProv)
+                           || Objects.equals(idEstadoActualExp, idDenegadoProv));
+
+                   boolean esSinAceptaProv = Boolean.FALSE.equals(this.convocatoriaDTO.getItAceptaProv());
+                   boolean alegacionAceptada = Constantes.AfirmacionNegacion.S.equals(expediente.getItAlegacionRevisada());
+
+                   Integer idRevFinanActual = (expediente.getEstadoRevFinanDTO() != null)
+                           ? expediente.getEstadoRevFinanDTO().getIdValor()
+                           : null;
+                   boolean financiacionOk = idRevFinanActual != null
+                           && Objects.equals(idRevFinanActual, idRevFinanOk);
+
+                   boolean esCaso2AlegAceptadaFinanOk = esSinAceptaProv
+                           && alegacionAceptada
+                           && esEstadoProvisional
+                           && financiacionOk;
+
+                   if (esCaso1AlegacionPdteRevDocsOk || esCaso2AlegAceptadaFinanOk) {
+                       expediente.setBAvisoResolucion(Boolean.TRUE);
+                   }
+               }
+               
     
                 }       
                 
@@ -1245,6 +1308,10 @@ public class ExpedienteBean extends CatalogoBean<Expediente, Integer> {
               }            
            }
        }    
+       // VMM 03/12/26 MD-3303: las celdas se emparejaban por posicion en la lista de datos de cada columna;
+       // si una columna no tiene dato en alguna fila (p.ej. el tipo en la fila vacia NM_FILA = 1) se
+       // desplazaba todo y se perdia la ultima fila. Se alinean por NM_FILA antes de formatear.
+       this.alinearDatosMultiregistroPorFila(listaSubbloqueDTO);
        this.lstNumFilasMultiregistro = null;
        this.formatearBloqueMultiregistro(listaSubbloqueDTO);
        // VMM 15/10/26 MD-3152: guardamos las filas de ESTE bloque (formatearBloqueMultiregistro las deja
@@ -1260,6 +1327,184 @@ public class ExpedienteBean extends CatalogoBean<Expediente, Integer> {
            }
        }
        this.lstNumFilasMultiregistroPorBloque.put(bloque.getIdBloque(), filasBloque);
+   }
+
+   /**
+    * VMM 03/12/26 MD-3303: deja en cada componente (no documento) del bloque multiregistro un dato por cada
+    * NM_FILA existente en el bloque, en orden de fila, con un dato vacio donde esa columna no tenga valor.
+    * Asi la posicion i de todas las columnas corresponde a la misma fila del formulario de la solicitud.
+    */
+   private void alinearDatosMultiregistroPorFila(List<BloqueDTO> listaSubbloqueDTO) {
+       // filas existentes en el bloque (todas las columnas)
+       List<Integer> filas = new ArrayList<>();
+       for (BloqueDTO subBloque : listaSubbloqueDTO) {
+           if (Boolean.TRUE.equals(subBloque.getEsTipoDocumento()) || subBloque.getLstBloqueComponenteDTO() == null) {
+               continue;
+           }
+           for (BloqueComponenteDTO blqComp : subBloque.getLstBloqueComponenteDTO()) {
+               if (blqComp.getDatos() == null) {
+                   continue;
+               }
+               for (DatoDTO dato : blqComp.getDatos()) {
+                   if (dato != null && dato.getNmFila() != null && !filas.contains(dato.getNmFila())) {
+                       filas.add(dato.getNmFila());
+                   }
+               }
+           }
+       }
+       if (filas.isEmpty()) {
+           return;
+       }
+       Collections.sort(filas);
+
+       for (BloqueDTO subBloque : listaSubbloqueDTO) {
+           if (Boolean.TRUE.equals(subBloque.getEsTipoDocumento()) || subBloque.getLstBloqueComponenteDTO() == null) {
+               continue;
+           }
+           for (BloqueComponenteDTO blqComp : subBloque.getLstBloqueComponenteDTO()) {
+               if (blqComp.getFcBajaFila() != null) {
+                   continue;
+               }
+               Map<Integer, DatoDTO> datoPorFila = new HashMap<>();
+               if (blqComp.getDatos() != null) {
+                   for (DatoDTO dato : blqComp.getDatos()) {
+                       // si hubiera dos datos vivos en la misma fila se queda el ultimo (lista ordenada por fila)
+                       if (dato != null && dato.getNmFila() != null) {
+                           datoPorFila.put(dato.getNmFila(), dato);
+                       }
+                   }
+               }
+               List<DatoDTO> datosAlineados = new ArrayList<>();
+               for (Integer fila : filas) {
+                   DatoDTO dato = datoPorFila.get(fila);
+                   if (dato == null) {
+                       dato = new DatoDTO();
+                       dato.setNmFila(fila);
+                   }
+                   datosAlineados.add(dato);
+               }
+               blqComp.setDatos(datosAlineados);
+           }
+       }
+   }
+
+   /**
+    * VMM 03/12/26 MD-3303: subbloques de tipo documento cuyo padre es el bloque indicado (se buscan tanto en
+    * los hijos del bloque como en la lista plana de bloques del impreso)
+    */
+   private List<BloqueDTO> obtenerSubbloquesDocumento(BloqueDTO bloque) {
+       List<BloqueDTO> resultado = new ArrayList<>();
+       if (bloque == null || bloque.getIdBloque() == null) {
+           return resultado;
+       }
+       List<BloqueDTO> candidatos = new ArrayList<>();
+       if (bloque.getLstBloquesHijoDTO() != null) {
+           candidatos.addAll(bloque.getLstBloquesHijoDTO());
+       }
+       if (this.expedienteDTO != null && this.expedienteDTO.getImpresoDTO() != null
+               && this.expedienteDTO.getImpresoDTO().getLstBloqueDTO() != null) {
+           candidatos.addAll(this.expedienteDTO.getImpresoDTO().getLstBloqueDTO());
+       }
+       for (BloqueDTO candidato : candidatos) {
+           if (Boolean.TRUE.equals(candidato.getEsTipoDocumento()) && candidato.getFcBajaFila() == null
+                   && bloque.getIdBloque().equals(candidato.getIdBloquePadre())
+                   && resultado.stream().noneMatch(r -> r.getIdBloque().equals(candidato.getIdBloque()))) {
+               resultado.add(candidato);
+           }
+       }
+       return resultado;
+   }
+
+   /**
+    * VMM 03/12/26 MD-3303: buscar el bloque del impreso por id
+    */
+   private BloqueDTO buscarBloqueImpreso(Integer idBloque) {
+       if (idBloque == null || this.expedienteDTO == null || this.expedienteDTO.getImpresoDTO() == null
+               || this.expedienteDTO.getImpresoDTO().getLstBloqueDTO() == null) {
+           return null;
+       }
+       for (BloqueDTO b : this.expedienteDTO.getImpresoDTO().getLstBloqueDTO()) {
+           if (idBloque.equals(b.getIdBloque())) {
+               return b;
+           }
+           if (b.getLstBloquesHijoDTO() != null) {
+               for (BloqueDTO hijo : b.getLstBloquesHijoDTO()) {
+                   if (idBloque.equals(hijo.getIdBloque())) {
+                       return hijo;
+                   }
+               }
+           }
+       }
+       return null;
+   }
+
+   /**
+    * VMM 03/12/26 MD-3303: indica si el bloque es de documentos y cuelga de un bloque multiregistro. Sus
+    * documentos van ligados a cada fila (ID_DATO) y se muestran en la columna Documentos de la tabla del
+    * multiregistro, no sueltos (antes salian todos los de todas las filas, mas el vacio de la carga inicial).
+    */
+   public boolean esBloqueDocumentoDeMultiregistro(BloqueDTO bloque) {
+       if (bloque == null || !Boolean.TRUE.equals(bloque.getEsTipoDocumento()) || bloque.getIdBloquePadre() == null) {
+           return false;
+       }
+       BloqueDTO padre = this.buscarBloqueImpreso(bloque.getIdBloquePadre());
+       return padre != null && Boolean.TRUE.equals(padre.getEsTipoMultiregistro());
+   }
+
+   /**
+    * VMM 03/12/26 MD-3303: indica si el bloque multiregistro tiene subbloques de documentos
+    */
+   public boolean tieneDocumentosMultiregistro(BloqueDTO bloque) {
+       return !this.obtenerSubbloquesDocumento(bloque).isEmpty();
+   }
+
+   /**
+    * VMM 03/12/26 MD-3303: documentos (con fichero y no de baja) de la fila indicada del bloque multiregistro,
+    * igual que en la consulta de la solicitud en saii_sol: cada documento va ligado por ID_DATO a una fila.
+    *
+    * @param bloque bloque multiregistro
+    * @param indice posicion de la fila en los datos del bloque (alineados por NM_FILA)
+    * @return documentos de esa fila ordenados por tipo de documento
+    */
+   public List<ExpedienteDocDTO> documentosFilaMultiregistro(BloqueDTO bloque, Integer indice) {
+       List<ExpedienteDocDTO> resultado = new ArrayList<>();
+       if (bloque == null || indice == null || this.expedienteDTO == null
+               || this.expedienteDTO.getLstExpedienteDocDTO() == null || bloque.getLstBloqueComponenteDTO() == null) {
+           return resultado;
+       }
+       // NM_FILA de esa posicion
+       Integer nmFila = null;
+       for (BloqueComponenteDTO blqComp : bloque.getLstBloqueComponenteDTO()) {
+           if (blqComp.getDatos() != null && blqComp.getDatos().size() > indice
+                   && blqComp.getDatos().get(indice) != null && blqComp.getDatos().get(indice).getNmFila() != null) {
+               nmFila = blqComp.getDatos().get(indice).getNmFila();
+               break;
+           }
+       }
+       if (nmFila == null) {
+           return resultado;
+       }
+       // componentes de los subbloques de documentos de este bloque
+       List<Integer> idsComponentesDoc = new ArrayList<>();
+       for (BloqueDTO subBloque : this.obtenerSubbloquesDocumento(bloque)) {
+           if (subBloque.getLstBloqueComponenteDTO() != null) {
+               for (BloqueComponenteDTO blqComp : subBloque.getLstBloqueComponenteDTO()) {
+                   idsComponentesDoc.add(blqComp.getIdBloqueComponente());
+               }
+           }
+       }
+       for (ExpedienteDocDTO doc : this.expedienteDTO.getLstExpedienteDocDTO()) {
+           if (doc.getFcBajaFila() == null && doc.getCdFica() != null
+                   && doc.getBloqueComponenteDTO() != null
+                   && idsComponentesDoc.contains(doc.getBloqueComponenteDTO().getIdBloqueComponente())
+                   && doc.getDatoDTO() != null && nmFila.equals(doc.getDatoDTO().getNmFila())) {
+               resultado.add(doc);
+           }
+       }
+       resultado.sort(Comparator.comparing(
+               d -> d.getTipoDocumentoDTO() != null && d.getTipoDocumentoDTO().getDsValor() != null
+                       ? d.getTipoDocumentoDTO().getDsValor() : ""));
+       return resultado;
    }
 
    /**

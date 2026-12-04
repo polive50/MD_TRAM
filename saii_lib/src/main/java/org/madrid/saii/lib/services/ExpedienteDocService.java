@@ -227,6 +227,13 @@ public interface ExpedienteDocService
 
     RegistroEregDTO presentarModDocumentosPresupPlazosOtros(ExpedienteDTO expediente, String cdNumIden) throws ServiceException;
 
+    ExpedienteModifPresPlazoOtraDTO obtenerDocumentosModifPresupPlazosOtrosSubsanar(
+            Integer idExpediente) throws ServiceException;
+
+    RegistroEregDTO presentarSubsanacionModifPresupPlazosOtros(
+            Integer idExpedienteModifPresPlazoOtra, String dniLogin, String cifEntidadLogin)
+            throws ServiceException;
+
     RegistroEregDTO presentarSubsanacionReq(List<ExpedienteDTO> lstExpedienteDTO, String cdNumIden,
             String dniLogin, String cdNumIdenFuncional) throws ServiceException;
     

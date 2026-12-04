@@ -41,13 +41,23 @@ public class ResolucionConcesionDTO implements Serializable {
      */
     private String nif;
 
+    /** VMM 01/12/26 MD-3320: descripcion del estado de concesion (ID_ESTADO_CONCESION) */
+    private String estadoConcesion;
+
     /**
      * Constructor.
      */
     public ResolucionConcesionDTO() {
         super();
     }
-    
+
+    /** VMM 01/12/26 MD-3320: constructor con el estado de concesion */
+    public ResolucionConcesionDTO(Integer idExpediente, String linea, String nombreEmpresa,
+            String numeroExpediente, String estadoExpediente, String nif, String estadoConcesion) {
+        this(idExpediente, linea, nombreEmpresa, numeroExpediente, estadoExpediente, nif);
+        this.estadoConcesion = estadoConcesion;
+    }
+
     public ResolucionConcesionDTO(Integer idExpediente, String linea, String nombreEmpresa,
             String numeroExpediente, String estadoExpediente, String nif) {
         this(linea, nombreEmpresa, numeroExpediente, estadoExpediente, nif);

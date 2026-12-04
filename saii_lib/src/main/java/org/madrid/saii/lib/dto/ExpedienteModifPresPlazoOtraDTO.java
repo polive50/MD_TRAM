@@ -2,6 +2,7 @@ package org.madrid.saii.lib.dto;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -131,5 +132,10 @@ public class ExpedienteModifPresPlazoOtraDTO extends AuditoriaDTO implements Ser
     private Integer idImpreso;
     
     private DocumentoPtfrDTO notificacionResolucionPtfr;
-       
+
+    /**
+     * Listado de documentos de la modificación (p.ej. pendientes de subsanar)
+     */
+    private List<ExpedienteDocDTO> listaDocumentos;
+
 }

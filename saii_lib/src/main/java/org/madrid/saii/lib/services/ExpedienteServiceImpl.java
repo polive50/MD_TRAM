@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
@@ -3299,6 +3300,8 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
 
                     }
 
+                   
+
                     List<ExpedienteJusTecDTO> listPeriodosExpJustecSanar = expedienteJusTecService
                             .buscarPeriodosPendientesSubsanarJustecPorExpediente(
                                     expFiltroDTO.getIdExpediente());
@@ -3537,6 +3540,12 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
 
 
                 }
+                
+                List<ExpedienteModifPresPlazoOtraDTO> modificacionesSubsanar = expedienteModifPresPlazoOtraService
+                        .buscarPorExpedienteEstadoRevAdmin(expFiltroDTO.getIdExpediente(),
+                                Constantes.EstadoExpedienteResolucion.REQUIERE_SUBSANACION);
+                expFiltroDTO.setItSubsanarModPresPlazosOtros(
+                        modificacionesSubsanar != null && !modificacionesSubsanar.isEmpty());
 
                 if (expFiltroDTO.getEstadoDTO().getNmConstante().equals(Constantes.EstadoExpediente.APROBADO_PROVISIONAL)
                         || expFiltroDTO.getEstadoDTO().getNmConstante().equals(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL)
@@ -3873,8 +3882,11 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
         if(Boolean.FALSE.equals(expedienteDTO.getEsExpedienteSolicitante()) && Constantes.EstadoExpediente.NO_ACEPTADA.equals(estado.getNmConstante()) ) {
             expediente.setFcFirma(null);  
         }
-
-        expediente.setEstadoBenef(ExpedienteToEntity.INSTANCE.calcularEstadoBenef(idEstado));
+        
+        if(ExpedienteToEntity.INSTANCE.calcularEstadoBenef(idEstado) != null) {
+            expediente.setEstadoBenef(ExpedienteToEntity.INSTANCE.calcularEstadoBenef(idEstado));
+        }
+        
 
         expediente = this.getDao().merge(expediente);
 
@@ -10165,10 +10177,13 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
     public ExpedienteDTO procesarRevisionAlegacionGestor(Integer idExpediente,Integer idConvocatoria,
             String alegacionRevisada, Boolean activarConcederDenegar ) throws ServiceException {
         Expediente expediente = this.find(idExpediente);
+        ExpedienteDTO expedienteDTO = this.buscarIdSimple(idExpediente, Boolean.FALSE);
         
         
         //aprobada
         if (Constantes.AfirmacionNegacion.S.equals(alegacionRevisada)) {
+            
+            ConvocatoriaDTO convocatoria  = this.convocatoriaService.buscarId(idConvocatoria);
 
             //nuevo Cambio de estadod e la revision financiacion
             if(expediente.getItAlegaciones().equals(Constantes.AfirmacionNegacion.S)) {
@@ -10179,13 +10194,20 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                     expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL))) {
                 
                 expediente.setItAlegacionRevisada(Constantes.AfirmacionNegacion.S);
-                //por hacer en la MD-2150
+                              
                 activarConcederDenegar =  Boolean.TRUE;               
                 if(expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL))) {                
                     this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), null);                    
                 }else if( expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL))) {
-                    this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL), null);
+                    
+                    if(Boolean.TRUE.equals(convocatoria.getItAceptaProv())) {
+                        this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), null);  
+                    }else {
+                        this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL), null);  
+                    }
+                   
                 }
+
 
             }else if(expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.EXCLUIDOS_PROVISIONAL)) ||
                     expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DESISTIDO_PROVISIONAL))){
@@ -10247,11 +10269,31 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
                 if(expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL))) {
                     
                     if (Boolean.TRUE.equals(esConjunta)) {
-                        this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), null);  
+                        
+                        if (Boolean.FALSE.equals(convo.getItAceptaProv())) {
+                            this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), null);
+                        } else {
+                            List<Integer> tramites = new ArrayList<>();
+                            tramites.add(utilConstantes.getGlobalCatalogosValores().get(Constantes.Tramite.RESOLUCION_CONVOCATORIA_PROVISIONAL));
+
+                            List<DocumentoPtfrDTO> docsPtfr = this.documentoPtfrDAO.obtenerPorExpedienteYTramites(idExpediente, tramites);
+
+                            Date fechaActual = new Date();
+                            boolean existeFueraDePlazo = docsPtfr != null && docsPtfr.stream().anyMatch(doc -> doc.getFcFinPlazoSubsanacion() != null  && fechaActual.after(doc.getFcFinPlazoSubsanacion()));
+
+                            if (existeFueraDePlazo) {
+                                this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO), null);
+                            }else {
+                                // si el documento de alegacion esta en plazo el tramite 420
+                                this.cambiarEstado(idExpediente, utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), null);  
+                            }
+
+                        }
+
                     }else {
                         this.cambiarEstado(idExpediente,utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.APROBADO_PROVISIONAL), null);  
                     }
-                                               
+                               
                 }else if( expediente.getEstadoProvisional().getIdValor().equals(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL))) {
                     
                     if (Boolean.TRUE.equals(esConjunta)) {
@@ -10307,7 +10349,7 @@ public class ExpedienteServiceImpl extends BaseServiceImpl<Expediente, Integer, 
 
         
         this.expedienteHistDAO.crearHistorico(expediente, null);
-        ExpedienteDTO expedienteDTO = this.buscarIdSimple(idExpediente, Boolean.FALSE);
+
         expedienteDTO.setEstadoDTO(CatalogosValoresToDTO.INSTANCE.apply(expediente.getEstado()));
         expedienteDTO.setItAlegacionRevisada(expediente.getItAlegacionRevisada());
         expedienteDTO.setActivarConcederDenegar(activarConcederDenegar);
@@ -11633,8 +11675,90 @@ public String toUnicodeEscaped(String input) {
        
        return ConvocatoriaToDTO.INSTANCE.apply(convocatoria);
     }
-    
-    
+
+    /**
+     * VMM 01/12/26 MD-3320: misma validacion de impresos posteriores que resolver(), para el envio
+     * conjunto de la resolucion de concesion.
+     */
+    @Override
+    public void validarConfigImpresosPosteriores(Integer idConvocatoria, List<String> listMensajesError)
+            throws ServiceException {
+        if (idConvocatoria == null) {
+            throw new ServiceException(Constantes.Error.ERROR_VALORES_ENT);
+        }
+        Convocatoria convocatoria = this.convocatoriaDAO.find(idConvocatoria);
+        if (convocatoria == null) {
+            throw new ServiceException(Constantes.Error.ERROR_VALORES_ENT);
+        }
+        Integer idSolicitud = utilConstantes.getGlobalCatalogosValores().get(Constantes.TipoImpreso.FORMULARIO_SOLICITUD);
+        Integer idComplementario = utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.TipoImpreso.FORMULARIO_COMPLEMENTARIO);
+        List<ImpresoDTO> lstImpreso = this.impresoService.buscarPorIdConvocatoria(idConvocatoria).stream()
+                .filter(imp -> !imp.getTipoDTO().getIdValor().equals(idSolicitud)
+                        && !imp.getTipoDTO().getIdValor().equals(idComplementario))
+                .collect(Collectors.toList());
+        // lanza la excepcion personalizada (ERROR_RESOLVER_CONVOCATORIA_IMPRESOS_INCOMPLETOS + detalle) si falla
+        this.comprobarConfigOtrosImpresos(convocatoria, Boolean.FALSE, lstImpreso,
+                listMensajesError != null ? listMensajesError : new ArrayList<>());
+    }
+
+    /**
+     * VMM 01/12/26 MD-3320: crea los impresos posteriores del expediente concedido como hace resolver(),
+     * sin duplicar: si el expediente ya tiene impresos posteriores o periodos de justificacion no hace nada.
+     * En concesion solicitante solo se generan en el expediente del solicitante.
+     */
+    @Override
+    @Transactional(readOnly = false)
+    public boolean crearImpresosPosterioresConcesion(Integer idExpediente) throws ServiceException {
+        if (idExpediente == null) {
+            throw new ServiceException(Constantes.Error.ERROR_VALORES_ENT);
+        }
+        List<Integer> tiposPosteriores = new ArrayList<>();
+        for (Integer tipo : Arrays.asList(Constantes.TipoImpreso.FORMULARIO_JUSTIFICACION_CIEN_TEC_INTERMEDIA,
+                Constantes.TipoImpreso.FORMULARIO_JUSTIFICACION_CIEN_TEC_FINAL,
+                Constantes.TipoImpreso.FORMULARIO_JUSTIFICACION_ECO_INTERMEDIA,
+                Constantes.TipoImpreso.FORMULARIO_JUSTIFICACION_ECO_FINAL,
+                Constantes.TipoImpreso.FORMULARIO_CONTRATO_INICIAL,
+                Constantes.TipoImpreso.FORMULARIO_CONTRATO_RENUNCIA,
+                Constantes.TipoImpreso.FORMULARIO_CONTRATO_SUSTITUCION,
+                Constantes.TipoImpreso.FORMULARIO_MODIF_PRESUP_PLAZOS_OTROS)) {
+            Integer idTipo = utilConstantes.getGlobalCatalogosValores().get(tipo);
+            if (idTipo != null) {
+                tiposPosteriores.add(idTipo);
+            }
+        }
+        List<Impreso> existentes = this.impresoService.buscarPorExpedienteTipo(idExpediente, tiposPosteriores);
+        List<AtlasFilter> filtros = new ArrayList<>();
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_IDEXPEDIENTE, idExpediente, Operador.EQUALS));
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+        if ((existentes != null && !existentes.isEmpty())
+                || !this.expedienteJusTecDAO.find(filtros, null).isEmpty()
+                || !this.expedienteJusEcoDAO.find(filtros, null).isEmpty()) {
+            return false;
+        }
+
+        Expediente expediente = this.expedienteDAO.find(idExpediente);
+        if (expediente == null || expediente.getSolicitud() == null) {
+            throw new ServiceException(Constantes.Error.ERROR_VALORES_ENT);
+        }
+        Convocatoria convocatoria = expediente.getSolicitud().getConvocatoria();
+        ExpedienteDTO expDTO = ExpedienteToDTO.INSTANCE.apply(expediente);
+        if (convocatoria.getIdTipoConcesion() != null && convocatoria.getIdTipoConcesion().getNmConstante() != null
+                && convocatoria.getIdTipoConcesion().getNmConstante().equals(Constantes.TipoConcesion.CONCESION_SOLICITANTE)
+                && Boolean.FALSE.equals(expDTO.getEsExpedienteSolicitante())) {
+            return false;
+        }
+        SolicitudDTO solicitudDTO = this.solicitudService.buscarPorExpediente(idExpediente);
+        ConvocatoriaActDTO convocatoriaActDTO = expDTO.getConvocatoriaActDTO() == null ? null
+                : this.convocatoriaActService.buscarId(expDTO.getConvocatoriaActDTO().getIdActor());
+        if (solicitudDTO == null || convocatoriaActDTO == null) {
+            return false;
+        }
+        this.crearOtrosImpresosExpdte(solicitudDTO, convocatoriaActDTO, expDTO, convocatoria);
+        return true;
+    }
+
+
     @Override
     public Boolean comprobarConfigOtrosImpresos(Convocatoria convocatoria, Boolean existeError,
             List<ImpresoDTO> lstImpreso, List<String> listMensajesError) throws ServiceException {
@@ -12958,7 +13082,7 @@ public String toUnicodeEscaped(String input) {
             
             impresosAceptacionDTO = this.impresoService.buscarPorConvActor(solicitudDTO.getConvocatoriaDTO().getIdConvocatoria(),
                     convocatoriaActDTO.getIdActor(), tipoImpresoAceptacion);
-
+            this.validarEstructuraImpreso(impresosAceptacionDTO);
 
             
             if (impresosAceptacionDTO != null
@@ -13026,8 +13150,54 @@ public String toUnicodeEscaped(String input) {
                  
         return expedienteDTO;
     }
+    
+    /**
+     * Comprueba que el impreso tenga bloques activos y, únicamente en caso de que
+     * contenga uno o varios bloques de documentos, que cada uno tenga al menos un
+     * documento configurado.
+     */
+    public void validarEstructuraImpreso(ImpresoDTO impresoDTO) throws ServiceException {
+        if (impresoDTO == null || impresoDTO.getIdImpreso() == null || impresoDTO.getLstBloqueDTO() == null) {
+            log.error(Constantes.Error.ERROR_IMPRESO_SIN_BLOQUES);
+            throw new ServiceException(Constantes.Error.ERROR_IMPRESO_SIN_BLOQUES);
+        }
 
-private ExpedienteDTO generarDatosExpedienteAceptacion(ExpedienteDTO expedienteDTO) throws ServiceException {
+        List<BloqueDTO> bloquesActivos = impresoDTO.getLstBloqueDTO().stream()
+                .filter(b -> Objects.isNull(b.getFcBajaFila()))
+                .collect(Collectors.toList());
+
+        if (bloquesActivos.isEmpty()) {
+            log.error("{} IdImpreso: {}", Constantes.Error.ERROR_IMPRESO_SIN_BLOQUES,
+                    impresoDTO.getIdImpreso());
+            throw new ServiceException(Constantes.Error.ERROR_IMPRESO_SIN_BLOQUES);
+        }
+
+        Integer idFormatoDocumento = this.utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.Formatos.ID_DOCUMENTO);
+
+        for (BloqueDTO bloque : bloquesActivos) {
+            if (bloque.getIdFormato() != null
+                    && Objects.equals(idFormatoDocumento, bloque.getIdFormato().getIdValor())) {
+
+                boolean tieneDocumentoConfigurado = bloque.getLstBloqueComponenteDTO() != null
+                        && bloque.getLstBloqueComponenteDTO().stream()
+                                .anyMatch(bc -> Objects.isNull(bc.getFcBajaFila())
+                                        && bc.getComponenteDTO() != null
+                                        && bc.getComponenteDTO().getTipoDocumentoDTO() != null
+                                        && bc.getComponenteDTO().getTipoDocumentoDTO().getIdValor() != null);
+
+                if (!tieneDocumentoConfigurado) {
+                    log.error("{} IdImpreso: {}, IdBloque: {}",
+                            Constantes.Error.ERROR_IMPRESO_BLOQUE_DOCUMENTOS_SIN_CONFIGURAR,
+                            impresoDTO.getIdImpreso(), bloque.getIdBloque());
+                    throw new ServiceException(
+                            Constantes.Error.ERROR_IMPRESO_BLOQUE_DOCUMENTOS_SIN_CONFIGURAR);
+                }
+            }
+        }
+    }
+
+    private ExpedienteDTO generarDatosExpedienteAceptacion(ExpedienteDTO expedienteDTO) throws ServiceException {
         
         
          if (expedienteDTO.getImpresoAceptacionDTO() != null

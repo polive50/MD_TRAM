@@ -173,5 +173,26 @@ public class DocumentoPtfrDAOImpl extends BaseDAOImpl<DocumentoPtfr, Integer>
         return ids != null && !ids.isEmpty();
     }
 
-    
+    /**
+     * VMM 01/12/26 MD-3320: cualquier envio activo (padre o hijo) del tramite en la convocatoria
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public boolean existeEnvioTramiteConvocatoria(Integer idConvocatoria, Integer nmTramite) {
+        StringBuilder queryHql = new StringBuilder();
+        queryHql.append(" SELECT dp.idDocumentoPtfr ");
+        queryHql.append(" FROM DocumentoPtfr dp, Expediente exp ");
+        queryHql.append(" WHERE dp.idExpediente = exp.idExpediente ");
+        queryHql.append(" AND exp.solicitud.convocatoria.idConvocatoria = :idConvocatoria ");
+        queryHql.append(" AND dp.tramite.nmConstante = :nmTramite ");
+        queryHql.append(" AND dp.fcBajaFila IS NULL ");
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("idConvocatoria", idConvocatoria);
+        params.put("nmTramite", nmTramite);
+        List<Integer> ids = (List<Integer>) super.executeHQLQueryList(queryHql.toString(), params);
+        return ids != null && !ids.isEmpty();
+    }
+
+
 }

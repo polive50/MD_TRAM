@@ -7,6 +7,10 @@
     xmlns:h="http://xmlns.jcp.org/jsf/html"
     xmlns:p="http://primefaces.org/ui"
     xmlns:atlasp="http://atlas.core.componentes/jsf/composite-p">
+    <!-- VMM 01/12/26 MD-3320: listado "Orden de concesion - Concedidos" (solo consulta, todos los perfiles) -->
+    <h:outputText styleClass="tituloFormulario"
+        value="#{bundle['resolucion.concesion.listado.concedidos.titulo']}" />
+
     <atlasp:listaPaginada id="listaExpedientesResolucionConcesion"
         listAndCountMethod="#{resolucionConvBean.obtenerExpedientesResolucionConcesion}"
         sortMode="single" reflow="true" export="true" pijama="true"
@@ -47,49 +51,150 @@
                 <h:outputText value="#{item.nif}" />
             </ui:define>
         </atlasp:columnaListaPaginada>
+        <!-- VMM 01/12/26 MD-3320: estado de concesion (ID_ESTADO_CONCESION) -->
+        <atlasp:columnaListaPaginada
+            label="#{bundle['resolucion.concesion.estado.concesion']}"
+            field="estadoConcesion" filtrable="false" exportable="true">
+            <ui:define name="value">
+                <h:outputText value="#{item.estadoConcesion}" />
+            </ui:define>
+        </atlasp:columnaListaPaginada>
     </atlasp:listaPaginada>
-    
+
+    <!-- VMM 01/12/26 MD-3320: listado "Orden de concesion - Denegados" (mismo criterio y perfiles) -->
+    <h:outputText styleClass="tituloFormulario"
+        value="#{bundle['resolucion.concesion.listado.denegados.titulo']}" />
+
+    <atlasp:listaPaginada id="listaExpedientesResolucionConcesionDenegados"
+        listAndCountMethod="#{resolucionConvBean.obtenerExpedientesResolucionConcesionDenegados}"
+        sortMode="single" reflow="true" export="true" pijama="true"
+        exportTitle="#{bundle['resolucion.concesion.listado.denegados.titulo']}"
+        exportFile="#{bundle['resolucion.concesion.fichero.denegados']}">
+        <atlasp:columnaListaPaginada
+            label="#{bundle['resolucion.concesion.linea']}"
+            field="linea" filtrable="false" exportable="true">
+            <ui:define name="value">
+                <h:outputText value="#{item.linea}" />
+            </ui:define>
+        </atlasp:columnaListaPaginada>
+        <atlasp:columnaListaPaginada
+            label="#{bundle['resolucion.concesion.nombre.empresa']}"
+            field="nombreEmpresa" filtrable="false" exportable="true">
+            <ui:define name="value">
+                <h:outputText value="#{item.nombreEmpresa}" />
+            </ui:define>
+        </atlasp:columnaListaPaginada>
+        <atlasp:columnaListaPaginada
+            label="#{bundle['resolucion.concesion.expediente']}"
+            field="numeroExpediente" filtrable="false" exportable="true">
+            <ui:define name="value">
+                <h:outputText value="#{item.numeroExpediente}" />
+            </ui:define>
+        </atlasp:columnaListaPaginada>
+        <atlasp:columnaListaPaginada
+            label="#{bundle['resolucion.concesion.estado.expediente']}"
+            field="estadoExpediente" filtrable="false" exportable="true">
+            <ui:define name="value">
+                <h:outputText value="#{item.estadoExpediente}" />
+            </ui:define>
+        </atlasp:columnaListaPaginada>
+        <atlasp:columnaListaPaginada
+            label="#{bundle['resolucion.concesion.nif']}"
+            field="nif" filtrable="false" exportable="true">
+            <ui:define name="value">
+                <h:outputText value="#{item.nif}" />
+            </ui:define>
+        </atlasp:columnaListaPaginada>
+        <atlasp:columnaListaPaginada
+            label="#{bundle['resolucion.concesion.estado.concesion']}"
+            field="estadoConcesion" filtrable="false" exportable="true">
+            <ui:define name="value">
+                <h:outputText value="#{item.estadoConcesion}" />
+            </ui:define>
+        </atlasp:columnaListaPaginada>
+    </atlasp:listaPaginada>
+
     <h:panelGroup id="botoneraResolucionConcesion" layout="block">
-        <atlasp:button id="botonSubirResolucionConcesion" ajax="true"
-            action="#{resolucionConvBean.subirResolucionConcesionDialog}"
-            value="#{bundle['resolucion.concesion.documento.subir']}"
-            alt="#{bundle['resolucion.concesion.documento.subir']}"
-            title="#{bundle['resolucion.concesion.documento.subir']}"
+        <!-- VMM 01/12/26 MD-3320: los botones Subir/Descargar resolucion de concesion (tipo 303, tramite 448)
+             se sustituyen por los documentos comunes Notificacion (307) y Resolucion definitiva firmada (304) -->
+        <h:panelGroup layout="block">
+        <!-- VMM 01/12/26 MD-3320: documento Notificacion (tipo 307), comun a concedidos y denegados -->
+        <atlasp:button id="botonSubirNotificacionConcesion" ajax="true"
+            action="#{resolucionConvBean.subirNotificacionConcesionDialog}"
+            value="#{bundle['resolucion.concesion.notificacion.subir']}"
+            alt="#{bundle['resolucion.concesion.notificacion.subir']}"
+            title="#{bundle['resolucion.concesion.notificacion.subir']}"
             icon="fa fa-upload" tipoBoton="btn-primary"
-            rendered="#{resolucionConvBean.habilitarBotonSubirResolucionConcesion()}"
-            process="@this" update="outPanelSubirResolucionConcesion" />
-        <atlasp:button id="botonSubirResolucionConcesionDisabled" type="button" disabled="true"
-            value="#{bundle['resolucion.concesion.documento.subir']}"
-            alt="#{bundle['resolucion.concesion.documento.subir']}"
-            title="#{bundle['resolucion.concesion.documento.subir']}"
+            rendered="#{resolucionConvBean.habilitarSubirNotificacionConcesion()}"
+            process="@this" update="outPanelSubirNotificacionConcesion :convocatoriaForm:convocatoriaFormMessages" />
+        <atlasp:button id="botonSubirNotificacionConcesionDisabled" type="button" disabled="true"
+            value="#{bundle['resolucion.concesion.notificacion.subir']}"
+            alt="#{resolucionConvBean.isEnvioConcesionRealizado() ? bundle['resolucion.concesion.notificacion.enviada'] : bundle['resolucion.concesion.notificacion.subir']}"
+            title="#{resolucionConvBean.isEnvioConcesionRealizado() ? bundle['resolucion.concesion.notificacion.enviada'] : bundle['resolucion.concesion.notificacion.subir']}"
             icon="fa fa-upload" tipoBoton="btn-primary"
-            rendered="#{!resolucionConvBean.habilitarBotonSubirResolucionConcesion()}" />
-        <atlasp:button id="botonDescargarResolucionConcesion" ajax="false"
-            action="#{resolucionConvBean.descargarFicheroResolucionConcesion}"
-            value="#{bundle['solapa.resol.boton.bajar.resol.definitiva']}"
-            alt="#{bundle['solapa.resol.boton.bajar.resol.definitiva']}"
-            title="#{bundle['solapa.resol.boton.bajar.resol.definitiva']}"
+            rendered="#{!resolucionConvBean.habilitarSubirNotificacionConcesion()}" />
+        <atlasp:button id="botonDescargarNotificacionConcesion" ajax="false"
+            action="#{resolucionConvBean.descargarNotificacionConcesion}"
+            value="#{bundle['resolucion.concesion.notificacion.descargar']}"
+            alt="#{bundle['resolucion.concesion.notificacion.descargar']}"
+            title="#{bundle['resolucion.concesion.notificacion.descargar']}"
             icon="fa fa-download" tipoBoton="btn-primary"
-            rendered="#{resolucionConvBean.habilitarBotonDescargarResolucionConcesion()}" />
-        <atlasp:button id="botonDescargarResolucionConcesionDisabled" type="button" disabled="true"
-            value="#{bundle['solapa.resol.boton.bajar.resol.definitiva']}"
-            alt="#{bundle['solapa.resol.boton.bajar.resol.definitiva']}"
-            title="#{bundle['solapa.resol.boton.bajar.resol.definitiva']}"
+            rendered="#{resolucionConvBean.habilitarDescargarNotificacionConcesion()}" />
+        <atlasp:button id="botonDescargarNotificacionConcesionDisabled" type="button" disabled="true"
+            value="#{bundle['resolucion.concesion.notificacion.descargar']}"
+            alt="#{bundle['resolucion.concesion.notificacion.descargar']}"
+            title="#{bundle['resolucion.concesion.notificacion.descargar']}"
             icon="fa fa-download" tipoBoton="btn-primary"
-            rendered="#{!resolucionConvBean.habilitarBotonDescargarResolucionConcesion()}" />
-        <atlasp:button id="botonEnviarResolucionConcesionPortafirmas" ajax="true" process="@this" update="botoneraResolucionConcesion :convocatoriaForm:convocatoriaFormMessages"
-            action="#{resolucionConvBean.enviarResolucionConcesionPortafirmas}"
-            value="#{bundle['boton.enviar.portafirma']}"
-            alt="#{bundle['boton.enviar.portafirma']}"
-            title="#{bundle['boton.enviar.portafirma']}"
+            rendered="#{!resolucionConvBean.habilitarDescargarNotificacionConcesion()}" />
+        </h:panelGroup>
+        <!-- VMM 01/12/26 MD-3320 punto 4: Resolucion definitiva firmada (tipo 304); no va a Portafirmas -->
+        <h:panelGroup layout="block">
+        <atlasp:button id="botonSubirResolucionFirmadaConcesion" ajax="true"
+            action="#{resolucionConvBean.subirResolucionFirmadaConcesionDialog}"
+            value="#{bundle['resolucion.concesion.firmada.subir']}"
+            alt="#{bundle['resolucion.concesion.firmada.subir']}"
+            title="#{bundle['resolucion.concesion.firmada.subir']}"
+            icon="fa fa-upload" tipoBoton="btn-primary"
+            rendered="#{resolucionConvBean.habilitarSubirResolucionFirmadaConcesion()}"
+            process="@this" update="outPanelSubirResolucionFirmadaConcesion :convocatoriaForm:convocatoriaFormMessages" />
+        <atlasp:button id="botonSubirResolucionFirmadaConcesionDisabled" type="button" disabled="true"
+            value="#{bundle['resolucion.concesion.firmada.subir']}"
+            alt="#{resolucionConvBean.isEnvioConcesionRealizado() ? bundle['resolucion.concesion.notificacion.enviada'] : bundle['resolucion.concesion.firmada.subir']}"
+            title="#{resolucionConvBean.isEnvioConcesionRealizado() ? bundle['resolucion.concesion.notificacion.enviada'] : bundle['resolucion.concesion.firmada.subir']}"
+            icon="fa fa-upload" tipoBoton="btn-primary"
+            rendered="#{!resolucionConvBean.habilitarSubirResolucionFirmadaConcesion()}" />
+        <atlasp:button id="botonDescargarResolucionFirmadaConcesion" ajax="false"
+            action="#{resolucionConvBean.descargarResolucionFirmadaConcesion}"
+            value="#{bundle['resolucion.concesion.firmada.descargar']}"
+            alt="#{bundle['resolucion.concesion.firmada.descargar']}"
+            title="#{bundle['resolucion.concesion.firmada.descargar']}"
+            icon="fa fa-download" tipoBoton="btn-primary"
+            rendered="#{resolucionConvBean.habilitarDescargarResolucionFirmadaConcesion()}" />
+        <atlasp:button id="botonDescargarResolucionFirmadaConcesionDisabled" type="button" disabled="true"
+            value="#{bundle['resolucion.concesion.firmada.descargar']}"
+            alt="#{bundle['resolucion.concesion.firmada.descargar']}"
+            title="#{bundle['resolucion.concesion.firmada.descargar']}"
+            icon="fa fa-download" tipoBoton="btn-primary"
+            rendered="#{!resolucionConvBean.habilitarDescargarResolucionFirmadaConcesion()}" />
+        <atlasp:message tipo="info" texto="#{bundle['resolucion.concesion.firmada.aviso']}" />
+        </h:panelGroup>
+        <h:panelGroup layout="block">
+        <!-- VMM 01/12/26 MD-3320 punto 6: sustituye al Enviar a Portafirmas anterior (tramite 448); envio
+             conjunto del tramite Concesion 413 con confirmacion previa -->
+        <atlasp:button id="botonEnviarColaPortafirmasConcesion" ajax="true" process="@this"
+            update=":convocatoriaForm:convocatoriaFormMessages"
+            action="#{resolucionConvBean.confirmarEnviarColaPortafirmasConcesion}"
+            value="#{bundle['resolucion.concesion.enviar.cola']}"
+            alt="#{bundle['resolucion.concesion.enviar.cola']}"
+            title="#{bundle['resolucion.concesion.enviar.cola']}"
             icon="fas fa-paper-plane" tipoBoton="btn-warning"
-            rendered="#{resolucionConvBean.habilitarEnviarResolucionConcesionPortafirmas()}" />
-        <atlasp:button id="botonEnviarResolucionConcesionPortafirmasDisabled" type="button" disabled="true"
-            value="#{bundle['boton.enviar.portafirma']}"
-            alt="#{bundle['boton.enviar.portafirma']}"
-            title="#{bundle['boton.enviar.portafirma']}"
+            rendered="#{resolucionConvBean.habilitarEnviarColaPortafirmasConcesion()}" />
+        <atlasp:button id="botonEnviarColaPortafirmasConcesionDisabled" type="button" disabled="true"
+            value="#{bundle['resolucion.concesion.enviar.cola']}"
+            alt="#{bundle['resolucion.concesion.enviar.cola']}"
+            title="#{bundle['resolucion.concesion.enviar.cola']}"
             icon="fas fa-paper-plane" tipoBoton="btn-warning"
-            rendered="#{!resolucionConvBean.habilitarEnviarResolucionConcesionPortafirmas()}" />
+            rendered="#{!resolucionConvBean.habilitarEnviarColaPortafirmasConcesion()}" />
         <atlasp:button id="botonDescargarExcelResolucionConcesion" ajax="false"
             action="#{resolucionConvBean.descargarExcelResolucionConcesion}"
             value="#{bundle['resolucion.concesion.excel.descargar']}"
@@ -97,19 +202,45 @@
             title="#{bundle['resolucion.concesion.excel.descargar']}"
             icon="fas fa-file-excel" tipoBoton="btn-success">
         </atlasp:button>
+        </h:panelGroup>
     </h:panelGroup>
-    
-    <p:dialog id="dialogSubirResolucionConcesion"
-            widgetVar="dialogSubirResolucionConcesion"
-            header="#{bundle['resolucion.concesion.documento.titulo']}"
+
+    <!-- VMM 01/12/26 MD-3320 punto 6: confirmacion del envio a la cola de Portafirmas -->
+    <p:dialog id="confirmEnviarColaPortafirmasConcesion"
+            widgetVar="confirmEnviarColaPortafirmasConcesion"
+            header="#{bundle['resolucion.concesion.enviar.cola']}"
+            closable="false" dynamic="true" modal="true" width="30%">
+            <p:panelGrid columns="1" layout="grid"
+                styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                <h:outputText value="#{bundle['resolucion.concesion.enviar.confirmacion']}" />
+                <p:column>
+                    <atlasp:button value="#{bundle['popup.si']}"
+                        alt="#{bundle['popup.si']}" title="#{bundle['popup.si']}"
+                        icon="fas fa-check" tipoBoton="btn-success" ajax="true" process="@this"
+                        action="#{resolucionConvBean.enviarColaPortafirmasConcesion}"
+                        update="botoneraResolucionConcesion listaExpedientesResolucionConcesion listaExpedientesResolucionConcesionDenegados :convocatoriaForm:convocatoriaFormMessages"
+                        onclick="atlas.ui.Loading.showLoad('appLoading')"
+                        oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                    <atlasp:button value="#{bundle['popup.no']}" type="button"
+                        alt="#{bundle['popup.no']}" title="#{bundle['popup.no']}"
+                        icon="fas fa-times" tipoBoton="btn-secondary"
+                        onclick="PF('confirmEnviarColaPortafirmasConcesion').hide()" />
+                </p:column>
+            </p:panelGrid>
+        </p:dialog>
+
+    <!-- VMM 01/12/26 MD-3320: dialogo de subida de la Notificacion (un unico PDF no vacio) -->
+    <p:dialog id="dialogSubirNotificacionConcesion"
+            widgetVar="dialogSubirNotificacionConcesion"
+            header="#{bundle['resolucion.concesion.notificacion.subir']}"
             closable="false" dynamic="true" modal="true" width="25%"
             onShow="atlas.ui.Loading.hideLoad('appLoading')">
-            <atlasp:facesMessages id="fmSubirResolucionConcesion" modo="notificar" />
-            <p:outputPanel id="outPanelSubirResolucionConcesion">
+            <atlasp:facesMessages id="fmSubirNotificacionConcesion" modo="notificar" />
+            <p:outputPanel id="outPanelSubirNotificacionConcesion">
                 <p:panelGrid columns="1" layout="grid"
                     styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
                     <h:outputText styleClass="tituloFormulario"
-                        value="#{bundle['resolucion.concesion.documento.titulo']}" />
+                        value="#{bundle['resolucion.concesion.notificacion.subir']}" />
                 </p:panelGrid>
                 <atlasp:message tipo="info"
                     texto="#{bundle['solapa.resol.error.debe.seleccionar.fichero']}"
@@ -118,17 +249,17 @@
                     styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
                     <h:outputText
                         value="#{bundle['convocatorias.tab.documentos.label.archivo']}" />
-                    <p:fileUpload value="#{resolucionConvBean.archivoResolucionConcesion}"
+                    <p:fileUpload value="#{resolucionConvBean.archivoNotificacionConcesion}"
                         mode="simple" skinSimple="true"
                         label="#{bundle['convocatorias.tab.documentos.label.archivo.elegir']}"
                         accept=".pdf" allowTypes="/(\.|\/)(pdf)$/"
-                        invalidFileMessage="Solo se permiten archivos PDF" />
+                        invalidFileMessage="#{bundle['resolucion.concesion.notificacion.pdf']}" />
                 </p:panelGrid>
                 <p:panelGrid columns="1" layout="grid"
                     styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
                     <p:column>
                         <atlasp:button
-                            actionListener="#{resolucionConvBean.cargarFicheroResolucionConcesion}"
+                            actionListener="#{resolucionConvBean.cargarFicheroNotificacionConcesion}"
                             ajax="false" value="#{bundle['popup.guardar']}"
                             alt="#{bundle['popup.guardar']}" title="#{bundle['popup.guardar']}"
                             icon="fas fa-save" tipoBoton="btn-success"
@@ -137,13 +268,62 @@
                         <atlasp:button value="#{bundle['popup.cerrar']}"
                             alt="#{bundle['popup.cerrar']}" title="#{bundle['popup.cerrar']}"
                             icon="fas fa-times" tipoBoton="btn-secondary"
-                            action="#{resolucionConvBean.cerrarSubirResolucionConcesionDialog}"
-                            process="@this" update="outPanelSubirResolucionConcesion"
+                            action="#{resolucionConvBean.cerrarSubirNotificacionConcesionDialog}"
+                            process="@this" update="outPanelSubirNotificacionConcesion"
                             onclick="atlas.ui.Loading.showLoad('appLoading')"
                             oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
                     </p:column>
                 </p:panelGrid>
             </p:outputPanel>
         </p:dialog>
-    
+
+    <!-- VMM 01/12/26 MD-3320 punto 4: dialogo de subida de la Resolucion definitiva firmada (un unico PDF no vacio) -->
+    <p:dialog id="dialogSubirResolucionFirmadaConcesion"
+            widgetVar="dialogSubirResolucionFirmadaConcesion"
+            header="#{bundle['resolucion.concesion.firmada.subir']}"
+            closable="false" dynamic="true" modal="true" width="25%"
+            onShow="atlas.ui.Loading.hideLoad('appLoading')">
+            <atlasp:facesMessages id="fmSubirResolucionFirmadaConcesion" modo="notificar" />
+            <p:outputPanel id="outPanelSubirResolucionFirmadaConcesion">
+                <p:panelGrid columns="1" layout="grid"
+                    styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                    <h:outputText styleClass="tituloFormulario"
+                        value="#{bundle['resolucion.concesion.firmada.subir']}" />
+                </p:panelGrid>
+                <atlasp:message tipo="info"
+                    texto="#{bundle['solapa.resol.error.debe.seleccionar.fichero']}"
+                    rendered="#{resolucionConvBean.mostrarMensajeElegirFichero}" />
+                <p:panelGrid columns="1" layout="grid"
+                    styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                    <h:outputText
+                        value="#{bundle['convocatorias.tab.documentos.label.archivo']}" />
+                    <p:fileUpload value="#{resolucionConvBean.archivoResolucionFirmadaConcesion}"
+                        mode="simple" skinSimple="true"
+                        label="#{bundle['convocatorias.tab.documentos.label.archivo.elegir']}"
+                        accept=".pdf" allowTypes="/(\.|\/)(pdf)$/"
+                        invalidFileMessage="#{bundle['resolucion.concesion.notificacion.pdf']}" />
+                    <atlasp:message tipo="info" texto="#{bundle['resolucion.concesion.firmada.aviso']}" />
+                </p:panelGrid>
+                <p:panelGrid columns="1" layout="grid"
+                    styleClass="ui-panelgrid-blank" columnClasses="ui-g-12">
+                    <p:column>
+                        <atlasp:button
+                            actionListener="#{resolucionConvBean.cargarFicheroResolucionFirmadaConcesion}"
+                            ajax="false" value="#{bundle['popup.guardar']}"
+                            alt="#{bundle['popup.guardar']}" title="#{bundle['popup.guardar']}"
+                            icon="fas fa-save" tipoBoton="btn-success"
+                            onclick="atlas.ui.Loading.showLoad('appLoading')"
+                            oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                        <atlasp:button value="#{bundle['popup.cerrar']}"
+                            alt="#{bundle['popup.cerrar']}" title="#{bundle['popup.cerrar']}"
+                            icon="fas fa-times" tipoBoton="btn-secondary"
+                            action="#{resolucionConvBean.cerrarSubirResolucionFirmadaConcesionDialog}"
+                            process="@this" update="outPanelSubirResolucionFirmadaConcesion"
+                            onclick="atlas.ui.Loading.showLoad('appLoading')"
+                            oncomplete="atlas.ui.Loading.hideLoad('appLoading')" />
+                    </p:column>
+                </p:panelGrid>
+            </p:outputPanel>
+        </p:dialog>
+
 </ui:composition>

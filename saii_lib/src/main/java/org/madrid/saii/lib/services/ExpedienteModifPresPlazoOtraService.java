@@ -70,6 +70,9 @@ public interface ExpedienteModifPresPlazoOtraService extends BaseService<Expedie
     List<ExpedienteModifPresPlazoOtraDTO> buscarPorExpedienteEstado(Integer idExpediente,
             Integer idEstado) throws ServiceException;
 
+    List<ExpedienteModifPresPlazoOtraDTO> buscarPorExpedienteEstadoRevAdmin(Integer idExpediente,
+            Integer idEstadoRevAdmin) throws ServiceException;
+
     List<ExpedienteModifPresPlazoOtraDTO> buscarPorExpedienteEstadoAbiertas(Integer idExpediente)
             throws ServiceException;
 

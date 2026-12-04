@@ -289,6 +289,14 @@ public interface ExpedienteDAO extends BaseDAO<Expediente, Integer> {
             Integer idConvocatoria, List<Integer> idsEstado);
 
     /**
+     * VMM 01/12/26 MD-3320: igual que el anterior, filtrando ademas por el estado de concesion
+     * (ID_ESTADO_CONCESION) y devolviendo su descripcion. Si idsEstadoConcesion es nulo o vacio
+     * no se filtra por el estado de concesion.
+     */
+    List<ResolucionConcesionDTO> listaResolucionConcesion(
+            Integer idConvocatoria, List<Integer> idsEstado, List<Integer> idsEstadoConcesion);
+
+    /**
      * Bloquea y refresca un expediente para la subida y el envío de concesión.
      */
     Expediente bloquearResolucionConcesion(Integer idExpediente);

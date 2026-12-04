@@ -361,7 +361,13 @@ public class ExpedienteFiltrosDTO implements Serializable {
      * Variable que representa modificarPrespPlazosOtros
      */
    private Boolean itModificarPrespPlazosOtros;
-   
+
+   /**
+    * Variable que indica si el expediente tiene una modificación de
+    * presupuesto/plazos/otros (sin actas) pendiente de subsanar
+    */
+   private Boolean itSubsanarModPresPlazosOtros;
+
    /**
     * Variable que representa la observacion de la evaluación
     */

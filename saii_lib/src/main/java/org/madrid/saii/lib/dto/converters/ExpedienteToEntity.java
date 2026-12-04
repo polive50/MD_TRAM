@@ -170,7 +170,7 @@ public enum ExpedienteToEntity implements Function<ExpedienteDTO, Expediente> {
         
         UtilConstantes utilConstantes = ApplicationContextProvider.getBean(UtilConstantes.class);
         
-        Integer idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.INICIADA);
+        Integer idValorEstadoBenef = null; // utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.INICIADA);
 
         if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.INICIADA).equals(idEstado)) {
             idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.INICIADA);
@@ -250,13 +250,13 @@ public enum ExpedienteToEntity implements Function<ExpedienteDTO, Expediente> {
             idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.RENUNCIA_EXPRESA);
         }
 
-        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROVISIONAL).equals(idEstado)) {
-            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
-        }
-        
-        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO).equals(idEstado)) {
-            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
-        }
+//        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROVISIONAL).equals(idEstado)) {
+//            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
+//        }
+//        
+//        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_DEFINITIVO).equals(idEstado)) {
+//            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
+//        }
 
         if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.DENEGADO_PROVISIONAL).equals(idEstado)) {
             idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.DENEGADO_PROVISIONAL);
@@ -269,6 +269,20 @@ public enum ExpedienteToEntity implements Function<ExpedienteDTO, Expediente> {
         if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_DE_RESOLUCION).equals(idEstado)) {
             idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.PROPUESTA_DE_RESOLUCION);
         }
+        
+        //aceptacion provisional
+//        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(idEstado)) {
+//            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
+//        }
+//        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(idEstado)) {
+//            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
+//        }
+//        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_DENEGADO_DEFINITIVO).equals(idEstado)) {
+//            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
+//        }
+//        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PENDIENTE_PROPUESTA_RESOLUCION_CONCESION_CONCEDIDO_DEFINITIVO).equals(idEstado)) {
+//            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
+//        }      
 
                                                                                         //244
         if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.CONCEDIDO_DEFINITIVO_PENDIENTE_ACEPTACION_DESIST).equals(idEstado)) {
@@ -306,17 +320,23 @@ public enum ExpedienteToEntity implements Function<ExpedienteDTO, Expediente> {
             idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.RECHAZADO_DEFINITIVO);
         }
         
-        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(idEstado)
-                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(idEstado) 
-                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_EXCLUSION_DEFINITIVO).equals(idEstado) 
-                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DESISTIMIENTO_DEFINITIVO).equals(idEstado)) {
-            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
-        }
         
+        //DEBEMOS  HACER PARA LAS IT_NOTIF_RES_DEF = S y lose stados del beneficiario deben ser 293 y 294
+//        if (utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_CONCEDIDO_DEFINITIVO).equals(idEstado)
+//                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DENEGADO_DEFINITIVO).equals(idEstado) 
+//                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_EXCLUSION_DEFINITIVO).equals(idEstado) 
+//                || utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpediente.PROPUESTA_RESOLUCION_DESISTIMIENTO_DEFINITIVO).equals(idEstado)) {
+//            idValorEstadoBenef = utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoExpedienteBeneficiario.EN_TRAMITACION);
+//        }
+//        
         CatalogosValores catalogosV = new CatalogosValores();
         catalogosV.setCatalogo(new Catalogos());
-        catalogosV.getCatalogo().setIdCatalogo(utilConstantes.getGlobalCatalogos().get(Constantes.Cata.ESTADO_EXPEDIENTE_BENEFICIARIO));
-        catalogosV.setIdValor(idValorEstadoBenef);
+        if(idValorEstadoBenef != null) {
+          
+            catalogosV.getCatalogo().setIdCatalogo(utilConstantes.getGlobalCatalogos().get(Constantes.Cata.ESTADO_EXPEDIENTE_BENEFICIARIO));
+            catalogosV.setIdValor(idValorEstadoBenef);
+        }
+        
 
         return catalogosV;
 

@@ -41,5 +41,12 @@ public interface ConvocatoriaDAO extends BaseDAO<Convocatoria, Integer> {
      * @return Convocatoria
      */
     ConvocatoriaDTO buscarConvocatoriaByIdConvocatoria(Integer idConvocatoria);
+    
+    /**
+     * 
+     * @param idConvocatoria
+     * @return
+     */
+    Boolean esAceptaProv(Integer idConvocatoria);
 
 }

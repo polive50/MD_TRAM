@@ -44,6 +44,7 @@ import org.madrid.saii.lib.dto.ExpedienteJusEcoDocDTO;
 import org.madrid.saii.lib.dto.ExpedienteJusTecDTO;
 import org.madrid.saii.lib.dto.ExpedienteModfPresupPlazosOtrosDocDTO;
 import org.madrid.saii.lib.dto.ExpedienteModifPresPlazoOtraDTO;
+import org.madrid.saii.lib.dto.ExpedienteModifOtraDTO;
 import org.madrid.saii.lib.dto.ImpresoDTO;
 import org.madrid.saii.lib.dto.InteresadoDTO;
 import org.madrid.saii.lib.dto.RegistroEregDTO;
@@ -51,6 +52,7 @@ import org.madrid.saii.lib.dto.converters.ConvocatoriaToDTO;
 import org.madrid.saii.lib.dto.converters.ExpedienteDocToDTO;
 import org.madrid.saii.lib.dto.converters.ExpedienteDocToEntity;
 import org.madrid.saii.lib.dto.converters.ExpedienteModfPresupPlazosOtrosDocToDTO;
+import org.madrid.saii.lib.dto.converters.ExpedienteModifPresPlazoOtraToDTO;
 import org.madrid.saii.lib.services.adme.NoteAdmeService;
 import org.madrid.saii.lib.util.Constantes;
 import org.madrid.saii.lib.util.UtilConstantes;
@@ -674,7 +676,8 @@ public class ExpedienteDocServiceImpl extends
         // estado cuando se sube un documento desde formulario subsanacion
         // administrativa y requisitos
         if (Boolean.TRUE.equals(documentoDTO.getEsSubsanacionAdmin())
-                || Boolean.TRUE.equals(documentoDTO.getEsSubsanacionReq())) {
+                || Boolean.TRUE.equals(documentoDTO.getEsSubsanacionReq())
+                || Boolean.TRUE.equals(documentoDTO.getEsSubsanacionModPresPlazosOtros())) {
             estadoExpeDoc.setIdValor(utilConstantes.getGlobalCatalogosValores().get(Constantes.EstadoDocumento.EN_TRAMITE_SUBSANACION));
         }
 
@@ -716,7 +719,8 @@ public class ExpedienteDocServiceImpl extends
             // Se quita el anexo ereg padre en las subsanaciones para poder
             // generar un nuevo listado
             if (Boolean.TRUE.equals(documentoDTO.getEsSubsanacionAdmin())
-                    || Boolean.TRUE.equals(documentoDTO.getEsSubsanacionReq())) {
+                    || Boolean.TRUE.equals(documentoDTO.getEsSubsanacionReq())
+                    || Boolean.TRUE.equals(documentoDTO.getEsSubsanacionModPresPlazosOtros())) {
                 expedienteDoc.setCdAnexoEregPadre(null);
             }
             expedienteDoc.setItAdicional(Constantes.AfirmacionNegacion.N);
@@ -816,6 +820,30 @@ public class ExpedienteDocServiceImpl extends
                     && documentoDTO.getIdTramite().equals(Constantes.Tramite.NOTIFICACION_CIUDADANO)) {
                 this.vincularNotificacionCiudadanoEnCurso(expedienteDoc,
                         documentoDTO.getIdExpediente(), documentoDTO.getIdAsunto(), cdNumIden, date);
+            }
+
+            // Documento adicional aportado durante la subsanación de una modificación presup/plazos/otros:
+            // lo vinculamos a la modificación actualmente en REQUIERE_SUBSANACION en la tabla puente
+            // ExpedienteModfPresupPlazosOtrosDoc, igual que los documentos del propio formulario, para que
+            // no se confunda con documentos adicionales de otras modificaciones del mismo expediente y para
+            // que el recibo y el zip de la subsanación lo recojan.
+            if (Boolean.TRUE.equals(documentoDTO.getEsSubsanacionModPresPlazosOtros())) {
+                List<ExpedienteModifPresPlazoOtraDTO> modificacionesSubsanar = expedienteModifPresPlazoOtraService
+                        .buscarPorExpedienteEstadoRevAdmin(documentoDTO.getIdExpediente(),
+                                Constantes.EstadoExpedienteResolucion.REQUIERE_SUBSANACION);
+                if (modificacionesSubsanar != null && !modificacionesSubsanar.isEmpty()) {
+                    ExpedienteModfPresupPlazosOtrosDoc expedienteModfPresupPlazosOtrosDocAdicional = new ExpedienteModfPresupPlazosOtrosDoc();
+                    expedienteModfPresupPlazosOtrosDocAdicional.setExpedienteDoc(expedienteDoc);
+                    ExpedienteModifPresPlazoOtra expModifOtraAdicional = new ExpedienteModifPresPlazoOtra();
+                    expModifOtraAdicional.setIdExpedienteModifPresPlazoOtra(
+                            modificacionesSubsanar.get(0).getIdExpedienteModifPresPlazoOtra());
+                    expedienteModfPresupPlazosOtrosDocAdicional
+                            .setExpedienteModifPresPlazoOtra(expModifOtraAdicional);
+                    expedienteModfPresupPlazosOtrosDocAdicional.setFcAltaFila(date);
+                    expedienteModfPresupPlazosOtrosDocAdicional.setCdUsuAlta(cdNumIden);
+                    this.expedienteModfPresupPlazosOtrosDocService
+                            .insert(expedienteModfPresupPlazosOtrosDocAdicional);
+                }
             }
         }
 
@@ -1618,6 +1646,178 @@ public class ExpedienteDocServiceImpl extends
         }
 
         return lstExpedienteDocDTOAux;
+    }
+
+    @Override
+    @Transactional(readOnly = false)
+    public ExpedienteModifPresPlazoOtraDTO obtenerDocumentosModifPresupPlazosOtrosSubsanar(
+            Integer idExpediente) throws ServiceException {
+
+        List<ExpedienteModifPresPlazoOtraDTO> modificaciones = expedienteModifPresPlazoOtraService
+                .buscarPorExpedienteEstadoRevAdmin(idExpediente,
+                        Constantes.EstadoExpedienteResolucion.REQUIERE_SUBSANACION);
+
+        if (modificaciones == null || modificaciones.isEmpty()) {
+            ExpedienteModifPresPlazoOtraDTO resultadoVacio = new ExpedienteModifPresPlazoOtraDTO();
+            resultadoVacio.setListaDocumentos(new ArrayList<>());
+            return resultadoVacio;
+        }
+
+        ExpedienteModifPresPlazoOtraDTO expedienteModifPresPlazoOtraDTO = modificaciones.get(0);
+
+        // Documento PTFR de la notificación del requerimiento de subsanación (tramite 518).
+        // Igual que en la subsanación administrativa/de requisitos (401/402), solo se permite
+        // subsanar si la notificación ya ha sido leída por el ciudadano (fcLecturaNote) y la
+        // fecha actual está dentro del rango [fcIniPlazoSubsanacion, fcFinPlazoSubsanacion];
+        // puede existir el registro en PTFR pero todavía no haberse leído, o el plazo puede
+        // no haber empezado aún o haber expirado ya.
+        List<DocumentoPtfrDTO> lstDocumentoPtfrDTO = documentoPtfrDAO
+                .obtenerPorExpedienteModifPresupPlazosTramites(idExpediente,
+                        utilConstantes.getGlobalCatalogosValores()
+                                .get(Constantes.Tramite.REQUERIMIENTO_SUBSANACION_MOD_PRESP_PLAZOS_OTROS),
+                        expedienteModifPresPlazoOtraDTO.getIdExpedienteModifPresPlazoOtra());
+
+        DocumentoPtfrDTO notificacionPtfr = (lstDocumentoPtfrDTO != null && !lstDocumentoPtfrDTO.isEmpty())
+                ? lstDocumentoPtfrDTO.get(0)
+                : null;
+
+        Date fcActual = new Date();
+
+        boolean notificacionValida = notificacionPtfr != null
+                && notificacionPtfr.getFcLecturaNote() != null
+                && notificacionPtfr.getFcIniPlazoSubsanacion() != null
+                && notificacionPtfr.getFcFinPlazoSubsanacion() != null
+                && !fcActual.before(notificacionPtfr.getFcIniPlazoSubsanacion())
+                && !fcActual.after(notificacionPtfr.getFcFinPlazoSubsanacion());
+
+        if (!notificacionValida) {
+            ExpedienteModifPresPlazoOtraDTO resultadoVacio = new ExpedienteModifPresPlazoOtraDTO();
+            resultadoVacio.setListaDocumentos(new ArrayList<>());
+            return resultadoVacio;
+        }
+
+        expedienteModifPresPlazoOtraDTO.setNotificacionResolucionPtfr(notificacionPtfr);
+
+        List<AtlasFilter> filtrosEntrada = new ArrayList<>();
+        filtrosEntrada.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_MODIF_ID_EXPEDIENTE_MODIF,
+                expedienteModifPresPlazoOtraDTO.getIdExpedienteModifPresPlazoOtra(), Operador.EQUALS));
+        filtrosEntrada.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+
+        List<ExpedienteModfPresupPlazosOtrosDocDTO> expedienteModfPresupPlazosOtrosDocDTO = new ArrayList<>(
+                Lists.transform(
+                        this.expedienteModfPresupPlazosOtrosDocService.getDao().find(filtrosEntrada, null),
+                        ExpedienteModfPresupPlazosOtrosDocToDTO.INSTANCE));
+
+        List<ExpedienteDocDTO> listaDocumentosSubsanar = expedienteModfPresupPlazosOtrosDocDTO.stream()
+                .map(ExpedienteModfPresupPlazosOtrosDocDTO::getExpedienteDocDTO)
+                .filter(doc -> doc != null && doc.getFcBajaFila() == null && doc.getEstadoDTO() != null
+                        && (Constantes.EstadoDocumento.REQUIERE_SUBSANACION_NOTIFICADO
+                                .equals(doc.getEstadoDTO().getNmConstante())
+                                || Constantes.EstadoDocumento.EN_TRAMITE_SUBSANACION
+                                        .equals(doc.getEstadoDTO().getNmConstante())))
+                .collect(Collectors.toList());
+
+        expedienteModifPresPlazoOtraDTO.setListaDocumentos(
+                this.expedienteService.rellenarDocumentosExpediente(listaDocumentosSubsanar));
+
+        return expedienteModifPresPlazoOtraDTO;
+    }
+
+    @Override
+    @Transactional(readOnly = false)
+    public RegistroEregDTO presentarSubsanacionModifPresupPlazosOtros(
+            Integer idExpedienteModifPresPlazoOtra, String dniLogin, String cifEntidadLogin)
+            throws ServiceException {
+
+        RegistroEregDTO registroEregDTO = new RegistroEregDTO();
+
+        ExpedienteModifPresPlazoOtra expModifPresPlazoOtraEntity = expedienteModifPresPlazoOtraService
+                .find(idExpedienteModifPresPlazoOtra);
+
+        if (expModifPresPlazoOtraEntity == null) {
+            throw new ServiceException(Constantes.Error.ERROR_VALORES_ENT);
+        }
+
+        Integer idExpediente = expModifPresPlazoOtraEntity.getExpediente().getIdExpediente();
+        ExpedienteDTO expedienteDTO = this.expedienteService.buscarId(idExpediente);
+        expedienteDTO.setDniUserLogin(dniLogin);
+        expedienteDTO.setCifEntidadLogin(cifEntidadLogin);
+
+        ExpedienteModifPresPlazoOtraDTO expModifPresPlazoOtraDTO = ExpedienteModifPresPlazoOtraToDTO.INSTANCE
+                .apply(expModifPresPlazoOtraEntity);
+
+        ExpedienteModifOtraDTO expedienteModifOtraDTO = new ExpedienteModifOtraDTO();
+        expedienteModifOtraDTO.setExpedienteModifPresPlazoOtraDTO(expModifPresPlazoOtraDTO);
+        expedienteDTO.setExpedienteModifOtraDTO(expedienteModifOtraDTO);
+
+        // Documentos recién subsanados (o todavía pendientes de subsanar) que se incluyen
+        // en el listado de anexos que se firma y se adjunta a la entrada de EREG
+        List<AtlasFilter> filtrosDocSubsanar = new ArrayList<>();
+        filtrosDocSubsanar.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_MODIF_ID_EXPEDIENTE_MODIF,
+                idExpedienteModifPresPlazoOtra, Operador.EQUALS));
+        filtrosDocSubsanar.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+
+        List<ExpedienteModfPresupPlazosOtrosDocDTO> expedienteModfPresupPlazosOtrosDocDTOSubsana = new ArrayList<>(
+                Lists.transform(
+                        this.expedienteModfPresupPlazosOtrosDocService.getDao().find(filtrosDocSubsanar, null),
+                        ExpedienteModfPresupPlazosOtrosDocToDTO.INSTANCE));
+
+        List<ExpedienteDocDTO> listaDocumentosSubsanados = expedienteModfPresupPlazosOtrosDocDTOSubsana.stream()
+                .map(ExpedienteModfPresupPlazosOtrosDocDTO::getExpedienteDocDTO)
+                .filter(doc -> doc != null && doc.getFcBajaFila() == null && doc.getEstadoDTO() != null
+                        && (Constantes.EstadoDocumento.REQUIERE_SUBSANACION_NOTIFICADO
+                                .equals(doc.getEstadoDTO().getNmConstante())
+                                || Constantes.EstadoDocumento.EN_TRAMITE_SUBSANACION
+                                        .equals(doc.getEstadoDTO().getNmConstante())))
+                .collect(Collectors.toList());
+
+        expedienteDTO.setListaDocumentosPresup(listaDocumentosSubsanados);
+
+        // Generamos el recibo y la entrada en EREG de la subsanación
+        this.pdfService.generaFirmaReciboSubsanacionPresupPlazosOtros(expedienteDTO);
+
+        this.tramiteSolicitanteExpedienteService.guardarTramiteSolicitanteExpediente(
+                utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS),
+                expedienteDTO, dniLogin, cifEntidadLogin);
+
+        ExpedienteModifPresPlazoOtra expModifPresPlazoOtra = expedienteModifPresPlazoOtraService
+                .find(idExpedienteModifPresPlazoOtra);
+        // La revisión del gestor se gobierna por estadoRevAdmin (no por estado): tras la
+        // subsanación vuelve a quedar pendiente de revisión administrativa
+        expModifPresPlazoOtra.setEstado(new CatalogosValores(utilConstantes.getGlobalCatalogosValores()
+                .get(Constantes.EstadoExpedienteResolucion.PENDIENTE_REVISION_SUBSANACION)));
+        expModifPresPlazoOtra.setCdEregSubsana(expModifPresPlazoOtraDTO.getCdEregSubsana());
+        expModifPresPlazoOtra.setFcFirmaSubsana(expModifPresPlazoOtraDTO.getFcFirmaSubsana());
+        expModifPresPlazoOtra.setDsDestinoEreg(expModifPresPlazoOtraDTO.getDsDestinoEreg());
+        expModifPresPlazoOtra.setFcModifFila(new Date());
+        this.expedienteModifPresPlazoOtraService.getDao().insertOrUpdate(expModifPresPlazoOtra);
+
+        // Recuperamos el recibo de la subsanación (ExpedienteDoc con tramite
+        // PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS) recién creado por
+        // generaFirmaReciboSubsanacionPresupPlazosOtros para poder descargarlo
+        // después con descargarZipTramite (usa CD_EREG_SUBSANA, no CD_EREG_PRESENT)
+        List<AtlasFilter> filtrosRecibo = new ArrayList<>();
+        filtrosRecibo.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_IDEXPEDIENTE, idExpediente,
+                Operador.EQUALS));
+        filtrosRecibo.add(new AtlasFilter(Constantes.Filtro.FILTRO_TRAMITE,
+                utilConstantes.getGlobalCatalogosValores()
+                        .get(Constantes.Tramite.PRESENTACION_SUBSANACION_MOD_PRESP_PLAZOS_OTROS),
+                Operador.EQUALS));
+        filtrosRecibo.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+        List<AtlasSort> ordenRecibo = new ArrayList<>();
+        ordenRecibo.add(new AtlasSort(Constantes.Filtro.FILTRO_FECHA_ALTA, false));
+        Integer idExpedienteDocRecibo = this.find(filtrosRecibo, ordenRecibo).get(0)
+                .getIdExpedienteDoc();
+
+        registroEregDTO
+                .setFechaAlta(Utils.dateToString(new Date(), Constantes.Utiles.FORMATO_FECHA_HORA));
+        registroEregDTO
+                .setCdEreg(Utils.formatearNmEreg(expModifPresPlazoOtraDTO.getCdEregSubsana()));
+        registroEregDTO.setIdExpedienteDoc(idExpedienteDocRecibo);
+        registroEregDTO.setEsDescargaZipSubsanacionModPresupPlazoOtros(Boolean.TRUE);
+
+        return registroEregDTO;
     }
 
     @Override

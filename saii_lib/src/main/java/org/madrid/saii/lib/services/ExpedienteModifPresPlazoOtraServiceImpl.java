@@ -208,6 +208,34 @@ public class ExpedienteModifPresPlazoOtraServiceImpl extends
     }
 
     @Override
+    public List<ExpedienteModifPresPlazoOtraDTO> buscarPorExpedienteEstadoRevAdmin(
+            Integer idExpediente, Integer idEstadoRevAdmin) throws ServiceException {
+
+        List<AtlasFilter> filtros = new ArrayList<>();
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_IDEXPEDIENTE, idExpediente,
+                Operador.EQUALS));
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_FCBAJA, Operador.NULL));
+
+        // El estado de revisión del gestor (estadoRevAdmin) y el estado de la propia
+        // modificación (estado) pueden gobernar por separado según el punto del flujo en
+        // el que se marque "requiere subsanación", así que se busca por cualquiera de los dos
+        Integer idValorEstado = utilConstantes.getGlobalCatalogosValores().get(idEstadoRevAdmin);
+        List<AtlasFilter> filtroEstados = new ArrayList<>();
+        filtroEstados.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_ESTADO_REV_ADMIN,
+                idValorEstado, Operador.EQUALS));
+        filtroEstados.add(new AtlasFilter(Constantes.Filtro.FILTRO_MODIF_PRESPLAZO_OTRA_ID_ESTADO,
+                idValorEstado, Operador.EQUALS));
+        filtros.add(new AtlasFilter(Constantes.Filtro.FILTRO_EXPEDIENTE_ESTADO_REV_ADMIN,
+                filtroEstados, Operador.OR));
+
+        List<AtlasSort> ordenamiento = new ArrayList<>();
+        ordenamiento.add(new AtlasSort(Constantes.Filtro.FILTRO_IDMODIFICACION, true));
+
+        return new ArrayList<>(Lists.transform(this.find(0, -1, filtros, ordenamiento),
+                ExpedienteModifPresPlazoOtraToDTO.INSTANCE));
+    }
+
+    @Override
     public List<ExpedienteModifPresPlazoOtraDTO> buscarPorExpedienteEstadoAbiertas(
             Integer idExpediente) throws ServiceException {
 
